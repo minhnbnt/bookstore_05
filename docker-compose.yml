@@ -1,0 +1,97 @@
+services:
+  postgres:
+    image: postgres:18-alpine
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+      - ./postgres/init:/docker-entrypoint-initdb.d
+    ports:
+      - "5432:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  book-service:
+    build: ./book-service
+    ports:
+      - "8001:8000"
+    environment:
+      DJANGO_SETTINGS_MODULE: book_service.settings
+      DB_NAME: book_service_db
+      DB_USER: postgres
+      DB_PASSWORD: postgres
+      DB_HOST: postgres
+      DB_PORT: "5432"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    command: >-
+      sh -c "python manage.py migrate && python manage.py runserver 0.0.0.0:8000"
+
+  cart-service:
+    build: ./cart-service
+    ports:
+      - "8002:8000"
+    environment:
+      DJANGO_SETTINGS_MODULE: cart_service.settings
+      DB_NAME: cart_service_db
+      DB_USER: postgres
+      DB_PASSWORD: postgres
+      DB_HOST: postgres
+      DB_PORT: "5432"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      book-service:
+        condition: service_started
+    command: >-
+      sh -c "python manage.py migrate && python manage.py runserver 0.0.0.0:8000"
+
+  customer-service:
+    build: ./customer-service
+    ports:
+      - "8003:8000"
+    environment:
+      DJANGO_SETTINGS_MODULE: customer_service.settings
+      DB_NAME: customer_service_db
+      DB_USER: postgres
+      DB_PASSWORD: postgres
+      DB_HOST: postgres
+      DB_PORT: "5432"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      cart-service:
+        condition: service_started
+    command: >-
+      sh -c "python manage.py migrate && python manage.py runserver 0.0.0.0:8000"
+
+  api-gateway:
+    build: ./api-gateway
+    ports:
+      - "8000:8000"
+    environment:
+      DJANGO_SETTINGS_MODULE: api_gateway.settings
+      DB_NAME: api_gateway_db
+      DB_USER: postgres
+      DB_PASSWORD: postgres
+      DB_HOST: postgres
+      DB_PORT: "5432"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      book-service:
+        condition: service_started
+      cart-service:
+        condition: service_started
+      customer-service:
+        condition: service_started
+    command: >-
+      sh -c "python manage.py migrate && python manage.py runserver 0.0.0.0:8000"
+
+volumes:
+  postgres-data:
