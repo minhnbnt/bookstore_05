@@ -1,11 +1,9 @@
 -- ══════════════════════════════════════════════
 --  Update: search_name cho 24 đầu sách
---  Chạy thủ công sau khi migrate xong:
---  podman cp postgres/data/03_update_search_names.sql bookstore_05-postgres-1:/tmp/
---  podman exec bookstore_05-postgres-1 psql -U postgres -f /tmp/03_update_search_names.sql
+--
+--  Chạy thủ công sau khi migrate + seed xong:
+--    podman exec -i bookstore_05-postgres-1 psql -U postgres -d book_service_db < postgres/data/03_update_search_names.sql
 -- ══════════════════════════════════════════════
-
-\c book_service_db;
 
 UPDATE app_book SET search_name = v.search_name
 FROM (VALUES

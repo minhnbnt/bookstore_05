@@ -119,6 +119,208 @@
   </div>
 </section>
 
+<!-- ═══════════════════ TRENDING BOOKS ═══════════════════ -->
+{% if trending_books %}
+<section class="px-4 sm:px-6 pb-16" aria-labelledby="trending-heading">
+  <div class="max-w-7xl mx-auto">
+
+    <div class="flex items-end justify-between mb-8">
+      <div>
+        <span class="badge badge-pink mb-2">🔥 Xu hướng</span>
+        <h2 id="trending-heading" class="font-heading font-bold text-3xl text-[#1E1B4B]">
+          Sách đang được yêu thích
+        </h2>
+      </div>
+    </div>
+
+    <div class="flex gap-5 overflow-x-auto pb-4 scroll-smooth"
+         style="scroll-snap-type: x mandatory; -webkit-overflow-scrolling: touch;">
+      {% for book in trending_books %}
+      <article class="glass-card rounded-2xl flex flex-col cursor-pointer flex-shrink-0"
+               style="width: 260px; scroll-snap-align: start;"
+               aria-label="{{ book.title }}">
+
+        <!-- Book cover — tỉ lệ 2:3 -->
+        <a href="{% url 'book_detail' book.id %}"
+           class="block relative w-full overflow-hidden rounded-t-2xl"
+           style="aspect-ratio: 2 / 3;
+                  background: linear-gradient(135deg,
+                    {% cycle 'rgba(124,58,237,0.14) 0%, rgba(236,72,153,0.10) 100%'
+                             'rgba(236,72,153,0.14) 0%, rgba(6,182,212,0.10) 100%'
+                             'rgba(6,182,212,0.14) 0%, rgba(124,58,237,0.10) 100%'
+                             'rgba(167,139,250,0.18) 0%, rgba(249,168,212,0.12) 100%' %});">
+
+          <!-- Book spine shadow -->
+          <div class="absolute inset-y-0 left-0 w-3 z-10 pointer-events-none"
+               style="background: linear-gradient(to right, rgba(0,0,0,0.18), transparent);"></div>
+
+          <!-- Real cover image -->
+          <img
+            data-cover-title="{{ book.title }}"
+            data-cover-author="{{ book.author }}"
+            alt="Bìa sách {{ book.title }}"
+            class="absolute inset-0 w-full h-full object-cover object-center"
+            style="opacity: 0;"
+          />
+
+          <!-- Fallback -->
+          <div class="cover-fallback absolute inset-0 flex flex-col items-center justify-center gap-3 px-4">
+            <svg class="w-12 h-12 opacity-20" viewBox="0 0 24 24" fill="none" stroke="#7C3AED"
+                 stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/>
+              <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/>
+            </svg>
+            <p class="text-[10px] text-[#7C3AED] opacity-40 font-heading font-semibold text-center leading-tight line-clamp-3">
+              {{ book.title }}
+            </p>
+          </div>
+
+          <!-- Stock badge -->
+          {% if book.stock == 0 %}
+          <span class="absolute top-2 right-2 badge badge-solid-slate z-20">Hết hàng</span>
+          {% elif book.stock <= 5 %}
+          <span class="absolute top-2 right-2 badge badge-solid-amber z-20">Sắp hết</span>
+          {% else %}
+          <span class="absolute top-2 right-2 badge badge-solid-green z-20">Còn hàng</span>
+          {% endif %}
+        </a>
+
+        <!-- Info -->
+        <div class="flex-1 flex flex-col p-5">
+          <a href="{% url 'book_detail' book.id %}" class="hover:text-[#7C3AED] transition-colors duration-200">
+            <h3 class="font-heading font-semibold text-[#1E1B4B] text-base leading-snug mb-1 line-clamp-2">
+              {{ book.title }}
+            </h3>
+          </a>
+          <p class="text-xs text-[#6B7280] mb-3 flex items-center gap-1">
+            <svg class="w-3 h-3 flex-shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                 stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/>
+              <circle cx="12" cy="7" r="4"/>
+            </svg>
+            {{ book.author }}
+          </p>
+
+          <div class="mt-auto flex items-center justify-between">
+            <span class="font-heading font-bold text-[#7C3AED] text-lg">
+              {{ book.price|floatformat:0 }}₫
+            </span>
+            <a href="{% url 'book_detail' book.id %}"
+               class="btn-cta text-xs px-3 py-1.5"
+               aria-label="Xem chi tiết {{ book.title }}">
+              Xem chi tiết
+            </a>
+          </div>
+        </div>
+      </article>
+      {% endfor %}
+    </div>
+
+  </div>
+</section>
+{% endif %}
+
+<!-- ═══════════════════ PERSONAL RECOMMENDATIONS ═══════════════════ -->
+{% if personal_books %}
+<section class="px-4 sm:px-6 pb-16" aria-labelledby="personal-heading">
+  <div class="max-w-7xl mx-auto">
+
+    <div class="flex items-end justify-between mb-8">
+      <div>
+        <span class="badge badge-purple mb-2">✨ Dành cho bạn</span>
+        <h2 id="personal-heading" class="font-heading font-bold text-3xl text-[#1E1B4B]">
+          Gợi ý riêng cho bạn
+        </h2>
+      </div>
+    </div>
+
+    <div class="flex gap-5 overflow-x-auto pb-4 scroll-smooth"
+         style="scroll-snap-type: x mandatory; -webkit-overflow-scrolling: touch;">
+      {% for book in personal_books %}
+      <article class="glass-card rounded-2xl flex flex-col cursor-pointer flex-shrink-0"
+               style="width: 260px; scroll-snap-align: start;"
+               aria-label="{{ book.title }}">
+
+        <!-- Book cover — tỉ lệ 2:3 -->
+        <a href="{% url 'book_detail' book.id %}"
+           class="block relative w-full overflow-hidden rounded-t-2xl"
+           style="aspect-ratio: 2 / 3;
+                  background: linear-gradient(135deg,
+                    {% cycle 'rgba(124,58,237,0.14) 0%, rgba(236,72,153,0.10) 100%'
+                             'rgba(236,72,153,0.14) 0%, rgba(6,182,212,0.10) 100%'
+                             'rgba(6,182,212,0.14) 0%, rgba(124,58,237,0.10) 100%'
+                             'rgba(167,139,250,0.18) 0%, rgba(249,168,212,0.12) 100%' %});">
+
+          <!-- Book spine shadow -->
+          <div class="absolute inset-y-0 left-0 w-3 z-10 pointer-events-none"
+               style="background: linear-gradient(to right, rgba(0,0,0,0.18), transparent);"></div>
+
+          <!-- Real cover image -->
+          <img
+            data-cover-title="{{ book.title }}"
+            data-cover-author="{{ book.author }}"
+            alt="Bìa sách {{ book.title }}"
+            class="absolute inset-0 w-full h-full object-cover object-center"
+            style="opacity: 0;"
+          />
+
+          <!-- Fallback -->
+          <div class="cover-fallback absolute inset-0 flex flex-col items-center justify-center gap-3 px-4">
+            <svg class="w-12 h-12 opacity-20" viewBox="0 0 24 24" fill="none" stroke="#7C3AED"
+                 stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/>
+              <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/>
+            </svg>
+            <p class="text-[10px] text-[#7C3AED] opacity-40 font-heading font-semibold text-center leading-tight line-clamp-3">
+              {{ book.title }}
+            </p>
+          </div>
+
+          <!-- Stock badge -->
+          {% if book.stock == 0 %}
+          <span class="absolute top-2 right-2 badge badge-solid-slate z-20">Hết hàng</span>
+          {% elif book.stock <= 5 %}
+          <span class="absolute top-2 right-2 badge badge-solid-amber z-20">Sắp hết</span>
+          {% else %}
+          <span class="absolute top-2 right-2 badge badge-solid-green z-20">Còn hàng</span>
+          {% endif %}
+        </a>
+
+        <!-- Info -->
+        <div class="flex-1 flex flex-col p-5">
+          <a href="{% url 'book_detail' book.id %}" class="hover:text-[#7C3AED] transition-colors duration-200">
+            <h3 class="font-heading font-semibold text-[#1E1B4B] text-base leading-snug mb-1 line-clamp-2">
+              {{ book.title }}
+            </h3>
+          </a>
+          <p class="text-xs text-[#6B7280] mb-3 flex items-center gap-1">
+            <svg class="w-3 h-3 flex-shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                 stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/>
+              <circle cx="12" cy="7" r="4"/>
+            </svg>
+            {{ book.author }}
+          </p>
+
+          <div class="mt-auto flex items-center justify-between">
+            <span class="font-heading font-bold text-[#7C3AED] text-lg">
+              {{ book.price|floatformat:0 }}₫
+            </span>
+            <a href="{% url 'book_detail' book.id %}"
+               class="btn-cta text-xs px-3 py-1.5"
+               aria-label="Xem chi tiết {{ book.title }}">
+              Xem chi tiết
+            </a>
+          </div>
+        </div>
+      </article>
+      {% endfor %}
+    </div>
+
+  </div>
+</section>
+{% endif %}
+
 <!-- ═══════════════════ FEATURED BOOKS ═══════════════════ -->
 <section class="px-4 sm:px-6 pb-16" aria-labelledby="featured-heading">
   <div class="max-w-7xl mx-auto">

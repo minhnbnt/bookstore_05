@@ -245,20 +245,32 @@
           <div class="grid grid-cols-2 gap-3 text-sm">
             <div class="glass-card rounded-xl p-4">
               <div class="text-xs text-[#6B7280] mb-1">Mã sách</div>
-              <div class="font-heading font-semibold text-[#1E1B4B]">#{{ book.id }}</div>
+              <div class="font-heading font-semibold text-[#1E1B4B]">{% if catalog and catalog.isbn %}{{ catalog.isbn }}{% else %}#{{ book.id }}{% endif %}</div>
             </div>
             <div class="glass-card rounded-xl p-4">
               <div class="text-xs text-[#6B7280] mb-1">Tác giả</div>
               <div class="font-heading font-semibold text-[#1E1B4B] truncate">{{ book.author }}</div>
             </div>
             <div class="glass-card rounded-xl p-4">
-              <div class="text-xs text-[#6B7280] mb-1">Định dạng</div>
-              <div class="font-heading font-semibold text-[#1E1B4B]">Bìa mềm</div>
+              <div class="text-xs text-[#6B7280] mb-1">{% if catalog and catalog.publisher %}Nhà xuất bản{% else %}Định dạng{% endif %}</div>
+              <div class="font-heading font-semibold text-[#1E1B4B] truncate">{% if catalog and catalog.publisher %}{{ catalog.publisher }}{% else %}Bìa mềm{% endif %}</div>
             </div>
             <div class="glass-card rounded-xl p-4">
               <div class="text-xs text-[#6B7280] mb-1">Ngôn ngữ</div>
-              <div class="font-heading font-semibold text-[#1E1B4B]">Tiếng Việt</div>
+              <div class="font-heading font-semibold text-[#1E1B4B]">{% if catalog and catalog.language %}{{ catalog.language }}{% else %}Tiếng Việt{% endif %}</div>
             </div>
+            {% if catalog and catalog.pages %}
+            <div class="glass-card rounded-xl p-4">
+              <div class="text-xs text-[#6B7280] mb-1">Số trang</div>
+              <div class="font-heading font-semibold text-[#1E1B4B]">{{ catalog.pages }}</div>
+            </div>
+            {% endif %}
+            {% if catalog and catalog.published_at %}
+            <div class="glass-card rounded-xl p-4">
+              <div class="text-xs text-[#6B7280] mb-1">Ngày xuất bản</div>
+              <div class="font-heading font-semibold text-[#1E1B4B]">{{ catalog.published_at }}</div>
+            </div>
+            {% endif %}
           </div>
 
         </div>
@@ -289,6 +301,9 @@
 
         <!-- Description text (2/3) -->
         <div class="md:col-span-2 space-y-4 text-[#475569] leading-relaxed">
+          {% if catalog and catalog.description %}
+          <p>{{ catalog.description }}</p>
+          {% else %}
           <p>
             <strong class="text-[#1E1B4B]">{{ book.title }}</strong> là một trong những tác phẩm nổi bật của tác giả
             <strong class="text-[#7C3AED]">{{ book.author }}</strong>, được bạn đọc đón nhận nồng nhiệt và liên tục
@@ -302,6 +317,7 @@
             Với lối văn phong cuốn hút và nội dung ý nghĩa, đây là cuốn sách không thể bỏ qua trong tủ sách
             của mỗi người yêu tri thức.
           </p>
+          {% endif %}
         </div>
 
         <!-- Side stats (1/3) -->
@@ -316,14 +332,31 @@
               </div>
               <span class="font-heading font-semibold text-sm text-[#1E1B4B]">Đánh giá</span>
             </div>
-            <div class="flex gap-0.5 mb-1" aria-label="5 sao">
+            {% if rating_summary %}
+            <div class="flex gap-0.5 mb-1" aria-label="{{ rating_summary.average }} sao">
               {% for i in "12345" %}
+              {% if forloop.counter <= rating_summary.average|floatformat:0|add:"0" %}
               <svg class="w-4 h-4 text-[#F59E0B]" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/>
+              </svg>
+              {% else %}
+              <svg class="w-4 h-4 text-gray-300" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/>
+              </svg>
+              {% endif %}
+              {% endfor %}
+            </div>
+            <div class="text-xs text-[#6B7280]">{{ rating_summary.average|floatformat:1 }} / 5.0 · {{ rating_summary.count }} đánh giá</div>
+            {% else %}
+            <div class="flex gap-0.5 mb-1" aria-label="Chưa có đánh giá">
+              {% for i in "12345" %}
+              <svg class="w-4 h-4 text-gray-300" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
                 <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/>
               </svg>
               {% endfor %}
             </div>
-            <div class="text-xs text-[#6B7280]">5.0 / 5.0 · 128 đánh giá</div>
+            <div class="text-xs text-[#6B7280]">Chưa có đánh giá</div>
+            {% endif %}
           </div>
 
           <div class="glass-card rounded-2xl p-5">
@@ -353,6 +386,313 @@
   </div>
 </section>
 
+<!-- ═══════════════════ REVIEWS ═══════════════════ -->
+<section class="px-4 sm:px-6 pb-10">
+  <div class="max-w-7xl mx-auto">
+
+    <!-- Review Form -->
+    {% if can_review %}
+    <div class="glass rounded-3xl p-6 sm:p-10 mb-8">
+      <h2 class="font-heading font-bold text-2xl text-[#1E1B4B] mb-6 flex items-center gap-3">
+        <div class="w-8 h-8 rounded-lg flex items-center justify-center flex-shrink-0"
+             style="background: linear-gradient(135deg,#7C3AED,#EC4899);">
+          <svg class="w-4 h-4 text-white" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/>
+            <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/>
+          </svg>
+        </div>
+        Viết đánh giá
+      </h2>
+
+      <form method="POST" action="{% url 'submit_review' book.id %}" id="review-form">
+        {% csrf_token %}
+        <input type="hidden" name="rating" id="review-rating-value" value="5" />
+        <input type="hidden" name="order_id" value="0" />
+
+        <!-- Star selector -->
+        <div class="mb-5">
+          <label class="text-sm font-medium text-[#1E1B4B] mb-2 block">Đánh giá của bạn</label>
+          <div class="flex gap-1" id="star-selector" role="radiogroup" aria-label="Chọn số sao">
+            {% for i in "12345" %}
+            <button type="button" class="star-select-btn p-1 transition-transform duration-150 hover:scale-110"
+                    data-star="{{ forloop.counter }}" aria-label="{{ forloop.counter }} sao">
+              <svg class="w-8 h-8 text-[#F59E0B]" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/>
+              </svg>
+            </button>
+            {% endfor %}
+          </div>
+        </div>
+
+        <!-- Review title -->
+        <div class="mb-4">
+          <label for="review-title" class="text-sm font-medium text-[#1E1B4B] mb-2 block">Tiêu đề</label>
+          <input type="text" name="review_title" id="review-title" required
+                 class="w-full px-4 py-3 rounded-xl border border-gray-200 bg-white/70 text-[#1E1B4B]
+                        font-medium text-sm focus:outline-none focus:ring-2 focus:ring-[#7C3AED]/30
+                        focus:border-[#7C3AED] transition-all duration-200"
+                 placeholder="Tóm tắt cảm nhận của bạn..." />
+        </div>
+
+        <!-- Review body -->
+        <div class="mb-5">
+          <label for="review-body" class="text-sm font-medium text-[#1E1B4B] mb-2 block">Nội dung đánh giá</label>
+          <textarea name="review_body" id="review-body" rows="4" required
+                    class="w-full px-4 py-3 rounded-xl border border-gray-200 bg-white/70 text-[#1E1B4B]
+                           text-sm leading-relaxed focus:outline-none focus:ring-2 focus:ring-[#7C3AED]/30
+                           focus:border-[#7C3AED] transition-all duration-200 resize-y"
+                    placeholder="Chia sẻ chi tiết trải nghiệm đọc sách của bạn..."></textarea>
+        </div>
+
+        <button type="submit" class="btn-primary">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <line x1="22" y1="2" x2="11" y2="13"/>
+            <polygon points="22 2 15 22 11 13 2 9 22 2"/>
+          </svg>
+          Gửi đánh giá
+        </button>
+      </form>
+    </div>
+    {% endif %}
+
+    <!-- Reviews List -->
+    <div class="glass rounded-3xl p-6 sm:p-10">
+      <h2 class="font-heading font-bold text-2xl text-[#1E1B4B] mb-6 flex items-center gap-3">
+        <div class="w-8 h-8 rounded-lg flex items-center justify-center flex-shrink-0"
+             style="background: linear-gradient(135deg,#EC4899,#7C3AED);">
+          <svg class="w-4 h-4 text-white" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>
+          </svg>
+        </div>
+        Đánh giá từ độc giả
+        {% if reviews %}
+        <span class="badge badge-purple ml-2">{{ reviews|length }}</span>
+        {% endif %}
+      </h2>
+
+      {% if rating_summary %}
+      <!-- Rating distribution -->
+      <div class="glass-card rounded-2xl p-5 mb-6">
+        <div class="flex flex-col sm:flex-row sm:items-center gap-6">
+          <div class="text-center sm:text-left flex-shrink-0">
+            <div class="font-heading font-extrabold text-5xl gradient-text">{{ rating_summary.average|floatformat:1 }}</div>
+            <div class="flex gap-0.5 justify-center sm:justify-start mt-2 mb-1">
+              {% for i in "12345" %}
+              {% if forloop.counter <= rating_summary.average|floatformat:0|add:"0" %}
+              <svg class="w-5 h-5 text-[#F59E0B]" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/>
+              </svg>
+              {% else %}
+              <svg class="w-5 h-5 text-gray-300" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/>
+              </svg>
+              {% endif %}
+              {% endfor %}
+            </div>
+            <div class="text-xs text-[#6B7280]">{{ rating_summary.count }} đánh giá</div>
+          </div>
+          <div class="flex-1 space-y-1.5" id="rating-distribution"
+               data-total="{{ rating_summary.count }}"
+               data-dist-5="{{ rating_summary.distribution.5|default:0 }}"
+               data-dist-4="{{ rating_summary.distribution.4|default:0 }}"
+               data-dist-3="{{ rating_summary.distribution.3|default:0 }}"
+               data-dist-2="{{ rating_summary.distribution.2|default:0 }}"
+               data-dist-1="{{ rating_summary.distribution.1|default:0 }}">
+            {% for star_level in "54321" %}
+            <div class="flex items-center gap-2">
+              <span class="text-xs text-[#6B7280] w-4 text-right font-medium">{{ star_level }}</span>
+              <svg class="w-3.5 h-3.5 text-[#F59E0B] flex-shrink-0" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/>
+              </svg>
+              <div class="flex-1 h-2 bg-gray-100 rounded-full overflow-hidden">
+                <div class="dist-bar h-full rounded-full transition-all duration-500"
+                     data-star="{{ star_level }}"
+                     style="width: 0%; background: linear-gradient(90deg, #F59E0B, #FBBF24);"></div>
+              </div>
+              <span class="dist-count text-xs text-[#6B7280] w-8 text-right" data-star="{{ star_level }}">0</span>
+            </div>
+            {% endfor %}
+          </div>
+        </div>
+      </div>
+      {% endif %}
+
+      {% if reviews %}
+      <div class="space-y-4">
+        {% for review in reviews %}
+        <div class="glass-card rounded-2xl p-5">
+          <div class="flex items-start gap-4">
+            <!-- Avatar placeholder -->
+            <div class="w-10 h-10 rounded-full flex-shrink-0 flex items-center justify-center font-heading font-bold text-white text-sm"
+                 style="background: linear-gradient(135deg, #7C3AED, #EC4899);">
+              {{ review.customer_id|stringformat:"s"|truncatechars:1|upper }}
+            </div>
+            <div class="flex-1 min-w-0">
+              <div class="flex flex-wrap items-center gap-2 mb-1">
+                <span class="font-heading font-semibold text-sm text-[#1E1B4B]">Khách hàng #{{ review.customer_id }}</span>
+                <span class="text-xs text-[#6B7280]">{{ review.created_at }}</span>
+              </div>
+              <!-- Stars -->
+              <div class="flex gap-0.5 mb-2">
+                {% for i in "12345" %}
+                {% if forloop.counter <= review.rating %}
+                <svg class="w-3.5 h-3.5 text-[#F59E0B]" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                  <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/>
+                </svg>
+                {% else %}
+                <svg class="w-3.5 h-3.5 text-gray-300" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                  <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/>
+                </svg>
+                {% endif %}
+                {% endfor %}
+              </div>
+              {% if review.title %}
+              <h4 class="font-heading font-semibold text-[#1E1B4B] text-sm mb-1">{{ review.title }}</h4>
+              {% endif %}
+              {% if review.body %}
+              <p class="text-sm text-[#475569] leading-relaxed">{{ review.body }}</p>
+              {% endif %}
+              {% if review.helpful_count %}
+              <div class="mt-3 flex items-center gap-1.5">
+                {% if customer_id %}
+                <form method="POST" action="{% url 'review_helpful' review.id %}" class="inline">
+                  {% csrf_token %}
+                  <button type="submit" class="inline-flex items-center gap-1 text-xs text-[#6B7280] hover:text-[#7C3AED] transition-colors duration-200">
+                    <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                      <path d="M14 9V5a3 3 0 0 0-3-3l-4 9v11h11.28a2 2 0 0 0 2-1.7l1.38-9a2 2 0 0 0-2-2.3zM7 22H4a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2h3"/>
+                    </svg>
+                    Hữu ích ({{ review.helpful_count }})
+                  </button>
+                </form>
+                {% else %}
+                <span class="inline-flex items-center gap-1 text-xs text-[#6B7280]">
+                  <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M14 9V5a3 3 0 0 0-3-3l-4 9v11h11.28a2 2 0 0 0 2-1.7l1.38-9a2 2 0 0 0-2-2.3zM7 22H4a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2h3"/>
+                  </svg>
+                  Hữu ích ({{ review.helpful_count }})
+                </span>
+                {% endif %}
+              </div>
+              {% endif %}
+            </div>
+          </div>
+        </div>
+        {% endfor %}
+      </div>
+      {% else %}
+      <div class="text-center py-10">
+        <svg class="w-16 h-16 mx-auto mb-4 opacity-20" viewBox="0 0 24 24" fill="none" stroke="#7C3AED" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>
+        </svg>
+        <p class="text-[#6B7280] font-medium">Chưa có đánh giá nào cho cuốn sách này.</p>
+        {% if can_review %}
+        <p class="text-sm text-[#6B7280] mt-1">Hãy là người đầu tiên chia sẻ cảm nhận!</p>
+        {% endif %}
+      </div>
+      {% endif %}
+    </div>
+
+  </div>
+</section>
+
+<!-- ═══════════════════ SIMILAR BOOKS ═══════════════════ -->
+{% if similar_books %}
+<section class="px-4 sm:px-6 pb-10" aria-labelledby="similar-heading">
+  <div class="max-w-7xl mx-auto">
+
+    <div class="flex items-end justify-between mb-8">
+      <div>
+        <span class="badge badge-cyan mb-2">📚 Có thể bạn sẽ thích</span>
+        <h2 id="similar-heading" class="font-heading font-bold text-3xl text-[#1E1B4B]">
+          Sách tương tự
+        </h2>
+      </div>
+    </div>
+
+    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
+      {% for sbook in similar_books %}
+      <article class="glass-card rounded-2xl flex flex-col cursor-pointer"
+               aria-label="{{ sbook.title }}">
+
+        <!-- Book cover — tỉ lệ 2:3 -->
+        <a href="{% url 'book_detail' sbook.id %}"
+           class="block relative w-full overflow-hidden rounded-t-2xl"
+           style="aspect-ratio: 2 / 3;
+                  background: linear-gradient(135deg,
+                    {% cycle 'rgba(124,58,237,0.14) 0%, rgba(236,72,153,0.10) 100%'
+                             'rgba(236,72,153,0.14) 0%, rgba(6,182,212,0.10) 100%'
+                             'rgba(6,182,212,0.14) 0%, rgba(124,58,237,0.10) 100%'
+                             'rgba(167,139,250,0.18) 0%, rgba(249,168,212,0.12) 100%' %});">
+
+          <!-- Book spine shadow -->
+          <div class="absolute inset-y-0 left-0 w-3 z-10 pointer-events-none"
+               style="background: linear-gradient(to right, rgba(0,0,0,0.18), transparent);"></div>
+
+          <!-- Real cover image -->
+          <img
+            data-cover-title="{{ sbook.title }}"
+            data-cover-author="{{ sbook.author }}"
+            alt="Bìa sách {{ sbook.title }}"
+            class="absolute inset-0 w-full h-full object-cover object-center"
+            style="opacity: 0;"
+          />
+
+          <!-- Fallback -->
+          <div class="cover-fallback absolute inset-0 flex flex-col items-center justify-center gap-3 px-4">
+            <svg class="w-12 h-12 opacity-20" viewBox="0 0 24 24" fill="none" stroke="#7C3AED"
+                 stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/>
+              <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/>
+            </svg>
+            <p class="text-[10px] text-[#7C3AED] opacity-40 font-heading font-semibold text-center leading-tight line-clamp-3">
+              {{ sbook.title }}
+            </p>
+          </div>
+
+          <!-- Stock badge -->
+          {% if sbook.stock == 0 %}
+          <span class="absolute top-2 right-2 badge badge-solid-slate z-20">Hết hàng</span>
+          {% elif sbook.stock <= 5 %}
+          <span class="absolute top-2 right-2 badge badge-solid-amber z-20">Sắp hết</span>
+          {% else %}
+          <span class="absolute top-2 right-2 badge badge-solid-green z-20">Còn hàng</span>
+          {% endif %}
+        </a>
+
+        <!-- Info -->
+        <div class="flex-1 flex flex-col p-5">
+          <a href="{% url 'book_detail' sbook.id %}" class="hover:text-[#7C3AED] transition-colors duration-200">
+            <h3 class="font-heading font-semibold text-[#1E1B4B] text-base leading-snug mb-1 line-clamp-2">
+              {{ sbook.title }}
+            </h3>
+          </a>
+          <p class="text-xs text-[#6B7280] mb-3 flex items-center gap-1">
+            <svg class="w-3 h-3 flex-shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                 stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/>
+              <circle cx="12" cy="7" r="4"/>
+            </svg>
+            {{ sbook.author }}
+          </p>
+
+          <div class="mt-auto flex items-center justify-between">
+            <span class="font-heading font-bold text-[#7C3AED] text-lg">
+              {{ sbook.price|floatformat:0 }}₫
+            </span>
+            <a href="{% url 'book_detail' sbook.id %}"
+               class="btn-cta text-xs px-3 py-1.5"
+               aria-label="Xem chi tiết {{ sbook.title }}">
+              Xem chi tiết
+            </a>
+          </div>
+        </div>
+      </article>
+      {% endfor %}
+    </div>
+
+  </div>
+</section>
+{% endif %}
 
 
 {% endblock %}
@@ -427,5 +767,77 @@
       window.BookNest.showToast(title, body, type || 'success');
     }
   }
+
+  // ── Rating distribution bars ──
+  (function () {
+    const container = document.getElementById('rating-distribution');
+    if (!container) return;
+    const total = parseInt(container.getAttribute('data-total')) || 0;
+    for (let s = 1; s <= 5; s++) {
+      const count = parseInt(container.getAttribute('data-dist-' + s)) || 0;
+      const pct = total > 0 ? Math.round((count / total) * 100) : 0;
+      const bar = container.querySelector('.dist-bar[data-star="' + s + '"]');
+      const label = container.querySelector('.dist-count[data-star="' + s + '"]');
+      if (bar) bar.style.width = pct + '%';
+      if (label) label.textContent = count;
+    }
+  })();
+
+  // ── Star selector for review form ──
+  (function () {
+    const selector = document.getElementById('star-selector');
+    const ratingInput = document.getElementById('review-rating-value');
+    if (!selector || !ratingInput) return;
+
+    let currentRating = 5;
+
+    function updateStars(rating) {
+      currentRating = rating;
+      ratingInput.value = rating;
+      const buttons = selector.querySelectorAll('.star-select-btn');
+      buttons.forEach(function (btn) {
+        const star = parseInt(btn.getAttribute('data-star'));
+        const svg = btn.querySelector('svg');
+        if (star <= rating) {
+          svg.classList.remove('text-gray-300');
+          svg.classList.add('text-[#F59E0B]');
+        } else {
+          svg.classList.remove('text-[#F59E0B]');
+          svg.classList.add('text-gray-300');
+        }
+      });
+    }
+
+    selector.addEventListener('click', function (e) {
+      const btn = e.target.closest('.star-select-btn');
+      if (!btn) return;
+      updateStars(parseInt(btn.getAttribute('data-star')));
+    });
+
+    selector.addEventListener('mouseover', function (e) {
+      const btn = e.target.closest('.star-select-btn');
+      if (!btn) return;
+      const star = parseInt(btn.getAttribute('data-star'));
+      const buttons = selector.querySelectorAll('.star-select-btn');
+      buttons.forEach(function (b) {
+        const s = parseInt(b.getAttribute('data-star'));
+        const svg = b.querySelector('svg');
+        if (s <= star) {
+          svg.classList.remove('text-gray-300');
+          svg.classList.add('text-[#F59E0B]');
+        } else {
+          svg.classList.remove('text-[#F59E0B]');
+          svg.classList.add('text-gray-300');
+        }
+      });
+    });
+
+    selector.addEventListener('mouseleave', function () {
+      updateStars(currentRating);
+    });
+
+    // Initialize
+    updateStars(5);
+  })();
 </script>
 {% endblock %}

@@ -1,5 +1,5 @@
 from rest_framework import serializers
-from .models import Customer
+from .models import Customer, CustomerAddress
 
 
 class CustomerSerializer(serializers.ModelSerializer):
@@ -9,3 +9,9 @@ class CustomerSerializer(serializers.ModelSerializer):
         extra_kwargs = {
             "password_hash": {"write_only": True},
         }
+
+
+class CustomerAddressSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = CustomerAddress
+        fields = '__all__'

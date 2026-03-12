@@ -6,38 +6,60 @@
 
 ## 1. Tổng quan kiến trúc
 
-BookNest là một ứng dụng bán sách theo kiến trúc **microservices**, chạy bằng **Podman Compose** (tương thích Docker Compose). Giao diện người dùng hoàn toàn server-side render bằng **Django Templates** với Tailwind CSS (browser CDN).
+BookNest là một ứng dụng bán sách theo kiến trúc **microservices** (12 services), chạy bằng **Podman Compose** (tương thích Docker Compose). Giao diện người dùng hoàn toàn server-side render bằng **Django Templates** với Tailwind CSS (browser CDN).
 
 ```
-┌─────────────────────────────────────────────┐
-│              Browser (người dùng)            │
-└────────────────────┬────────────────────────┘
-                     │ HTTP :8000
-┌────────────────────▼────────────────────────┐
-│             api-gateway (Django)             │
-│   Templates + Session Auth + AJAX endpoints  │
-└──────┬──────────────┬───────────────┬────────┘
-       │ :8001        │ :8002         │ :8003
-┌──────▼──────┐ ┌─────▼──────┐ ┌─────▼──────────┐
-│ book-service│ │cart-service│ │customer-service │
-│  (DRF API)  │ │ (DRF API)  │ │  (DRF API)      │
-└──────┬──────┘ └─────┬──────┘ └─────┬──────────┘
-       │              │              │
-       └──────────────┴──────────────┘
-                      │
-         ┌────────────▼────────────┐
-         │   PostgreSQL :5432      │
-         │  (1 server, 4 databases)│
-         └─────────────────────────┘
+┌─────────────────────────────────────────────────────────────────────────┐
+│                          Browser / Client                                │
+└──────────────────────────────┬──────────────────────────────────────────┘
+                               │ HTTP :8000
+┌──────────────────────────────▼──────────────────────────────────────────┐
+│                          api-gateway                                     │
+│          Django Templates + Session Auth + AJAX endpoints                │
+│          Điều phối tất cả request, không chứa business logic             │
+└───┬──────────┬──────────┬──────────┬──────────┬──────────┬──────────────┘
+    │          │          │          │          │          │
+    ▼          ▼          ▼          ▼          ▼          ▼
+staff      manager    customer   catalog     book       cart
+service    service    service    service    service    service
+:8008      :8009      :8003      :8004      :8001      :8002
+    │                                          │          │
+    │                              ┌───────────┘          │
+    │                              ▼                      ▼
+    │                        order-service ←────── ship-service
+    │                           :8005                :8007
+    │                              │
+    │                              ▼
+    │                         pay-service
+    │                           :8006
+    ▼
+comment-rate-service (:8010)
+    │
+    ▼
+recommender-ai-service (:8011)
+
+         ┌───────────────────────────────────────┐
+         │        PostgreSQL :5432                │
+         │   (1 server, 12 databases)            │
+         └───────────────────────────────────────┘
 ```
 
 ### Databases (PostgreSQL 18, user: `postgres`, password: `postgres`)
-| Database           | Service dùng      |
-|--------------------|-------------------|
-| `book_service_db`  | book-service      |
-| `cart_service_db`  | cart-service      |
-| `customer_service_db` | customer-service |
-| `api_gateway_db`   | api-gateway       |
+
+| Database                  | Service dùng            |
+|---------------------------|-------------------------|
+| `book_service_db`         | book-service            |
+| `cart_service_db`         | cart-service            |
+| `customer_service_db`     | customer-service        |
+| `api_gateway_db`          | api-gateway             |
+| `catalog_service_db`      | catalog-service         |
+| `order_service_db`        | order-service           |
+| `pay_service_db`          | pay-service             |
+| `ship_service_db`         | ship-service            |
+| `staff_service_db`        | staff-service           |
+| `manager_service_db`      | manager-service         |
+| `comment_rate_service_db` | comment-rate-service    |
+| `recommender_service_db`  | recommender-ai-service  |
 
 ---
 
@@ -45,377 +67,801 @@ BookNest là một ứng dụng bán sách theo kiến trúc **microservices**, 
 
 ```
 bookstore_05/
-├── docker-compose.yml          # Podman/Docker Compose chính
-├── AGENT_CONTEXT.md            # File này
-├── find_covers.py              # Script tìm cover_i từ Open Library (lần 1)
-├── find_covers_retry.py        # Script retry với tên tiếng Anh (lần 2)
+├── docker-compose.yml           # 12 services + postgres + pgadmin
+├── MIGRATION_PLAN.md            # Kế hoạch mở rộng microservices
+├── AGENT_CONTEXT.md             # Tài liệu này
+├── .gitignore
 │
-├── postgres/
-│   ├── init/                   # Chạy 1 lần khi volume postgres-data còn trống
-│   │   └── 01_create_databases.sql   # Tạo 4 database
-│   └── data/                   # Chạy THỦ CÔNG sau khi Django migrate xong
-│       ├── 02_seed_books.sql         # Seed 24 đầu sách (có search_name)
-│       └── 03_update_search_names.sql # UPDATE search_name (dự phòng nếu cần)
-│
-├── book-service/
+├── api-gateway/                 # UI chính — Django Templates (Jinja2)
 │   ├── Dockerfile
 │   ├── requirements.txt
 │   ├── manage.py
+│   ├── api_gateway/             # Django project config
+│   │   ├── settings.py
+│   │   ├── urls.py              # Tất cả routes cho UI + admin panel
+│   │   ├── wsgi.py
+│   │   └── asgi.py
+│   ├── app/
+│   │   └── views.py             # Toàn bộ view functions, gọi HTTP đến services
+│   └── templates/app/           # Jinja2 templates (.html.j2)
+│       ├── base.html.j2
+│       ├── home.html.j2
+│       ├── books.html.j2
+│       ├── book_detail.html.j2
+│       ├── cart.html.j2
+│       ├── login.html.j2
+│       ├── register.html.j2
+│       ├── checkout_success.html.j2
+│       ├── orders.html.j2
+│       ├── order_detail.html.j2
+│       ├── order_track.html.j2
+│       ├── profile.html.j2
+│       ├── admin_login.html.j2
+│       ├── admin_books.html.j2
+│       ├── admin_book_form.html.j2
+│       ├── admin_orders.html.j2
+│       ├── admin_order_detail.html.j2
+│       ├── admin_staff.html.j2
+│       ├── admin_managers.html.j2
+│       ├── admin_categories.html.j2
+│       └── admin_catalog_book.html.j2
+│
+├── book-service/                # Quản lý kho hàng (inventory)
+│   ├── Dockerfile / requirements.txt / manage.py
 │   ├── book_service/settings.py
 │   └── app/
-│       ├── models.py           # Model: Book
-│       ├── serializers.py      # BookSerializer (fields = "__all__")
-│       ├── views.py            # BookListCreate, BookDetail
-│       ├── urls.py             # "" → list/create, "<pk>/" → detail
-│       └── migrations/
-│           ├── 0001_initial.py
-│           └── 0002_add_search_name.py
+│       ├── models.py            # Book, StockLog
+│       ├── serializers.py       # BookSerializer, StockLogSerializer
+│       ├── views.py             # CRUD + stock endpoints
+│       ├── urls.py
+│       └── migrations/          # 0001, 0002 (search_name), 0003 (is_available, StockLog)
 │
-├── cart-service/
-│   ├── Dockerfile
-│   ├── requirements.txt
-│   ├── manage.py
+├── cart-service/                # Giỏ hàng tạm thời
+│   ├── Dockerfile / requirements.txt / manage.py
 │   ├── cart_service/settings.py
 │   └── app/
-│       ├── models.py           # Models: Cart, CartItem
-│       ├── serializers.py
-│       ├── views.py            # CartCreate, AddCartItem, CartItemDetail,
-│       │                       #   ViewCart, ClearCart
-│       └── urls.py
+│       ├── models.py            # Cart, CartItem (+ added_at, unit_price)
+│       ├── views.py             # CartCreate, AddCartItem, ViewCart, ClearCart...
+│       ├── urls.py
+│       └── migrations/          # 0001, 0002 (added_at, unit_price)
 │
-├── customer-service/
-│   ├── Dockerfile
-│   ├── requirements.txt
-│   ├── manage.py
+├── customer-service/            # Tài khoản khách hàng + địa chỉ
+│   ├── Dockerfile / requirements.txt / manage.py
 │   ├── customer_service/settings.py
 │   └── app/
-│       ├── models.py           # Model: Customer
-│       ├── serializers.py
-│       ├── views.py            # CustomerListCreate, CustomerLogin
-│       └── urls.py
+│       ├── models.py            # Customer, CustomerAddress, CustomerToken
+│       ├── views.py             # CRUD + addresses + login/verify
+│       ├── urls.py
+│       └── migrations/          # 0001, 0002, 0003 (CustomerAddress, CustomerToken)
 │
-└── api-gateway/
-    ├── Dockerfile
-    ├── requirements.txt
-    ├── manage.py
-    ├── api_gateway/
-    │   ├── settings.py
-    │   └── urls.py             # Tất cả URL của UI
-    ├── app/
-    │   └── views.py            # Tất cả view logic của gateway
-    └── templates/app/
-        ├── base.html.j2        # Layout chính + Navbar + Toast + Cover Fetcher
-        ├── home.html.j2
-        ├── books.html.j2       # Danh sách sách + filter + search
-        ├── book_detail.html.j2
-        ├── cart.html.j2
-        ├── checkout_success.html.j2
-        ├── login.html.j2
-        └── register.html.j2
+├── catalog-service/             # Danh mục, thể loại, metadata sách
+│   ├── Dockerfile / requirements.txt / manage.py
+│   ├── catalog_service/settings.py
+│   └── app/
+│       ├── models.py            # Category, Tag, BookCatalog
+│       ├── views.py             # CRUD categories/tags/catalog
+│       ├── urls.py              # catalog/books/ routes
+│       ├── category_urls.py     # categories/ routes
+│       ├── tag_urls.py          # tags/ routes
+│       └── migrations/
+│
+├── order-service/               # Vòng đời đơn hàng (checkout → delivery)
+│   ├── Dockerfile / requirements.txt / manage.py
+│   ├── order_service/settings.py
+│   └── app/
+│       ├── models.py            # Order, OrderItem, OrderStatusLog
+│       ├── views.py             # Checkout + CRUD + status updates
+│       ├── urls.py
+│       └── migrations/
+│
+├── pay-service/                 # Thanh toán (COD / gateway)
+│   ├── Dockerfile / requirements.txt / manage.py
+│   ├── pay_service/settings.py
+│   └── app/
+│       ├── models.py            # Payment, Refund
+│       ├── views.py             # CRUD + confirm + refund + webhook
+│       ├── urls.py
+│       └── migrations/
+│
+├── ship-service/                # Vận chuyển & tracking
+│   ├── Dockerfile / requirements.txt / manage.py
+│   ├── ship_service/settings.py
+│   └── app/
+│       ├── models.py            # Shipment, ShipmentLog
+│       ├── views.py             # CRUD + status + tracking + assign
+│       ├── urls.py
+│       └── migrations/
+│
+├── staff-service/               # Tài khoản nhân viên (auth + CRUD)
+│   ├── Dockerfile / requirements.txt / manage.py
+│   ├── staff_service/settings.py
+│   └── app/
+│       ├── models.py            # Staff, StaffSession
+│       ├── views.py             # CRUD + login/logout/verify
+│       ├── urls.py
+│       └── migrations/
+│
+├── manager-service/             # Tài khoản quản lý (auth + CRUD)
+│   ├── Dockerfile / requirements.txt / manage.py
+│   ├── manager_service/settings.py
+│   └── app/
+│       ├── models.py            # Manager, ManagerSession
+│       ├── views.py             # CRUD + login/logout/verify
+│       ├── urls.py
+│       └── migrations/
+│
+├── comment-rate-service/        # Đánh giá & bình luận
+│   ├── Dockerfile / requirements.txt / manage.py
+│   ├── comment_rate_service/settings.py
+│   └── app/
+│       ├── models.py            # Review, ReviewHelpful, BookRatingSummary
+│       ├── views.py             # CRUD reviews + helpful + rating
+│       ├── review_urls.py       # /reviews/ routes
+│       ├── rating_urls.py       # /ratings/ routes
+│       └── migrations/
+│
+├── recommender-ai-service/      # Gợi ý sách (simple collaborative filtering)
+│   ├── Dockerfile / requirements.txt / manage.py
+│   ├── recommender_service/settings.py
+│   └── app/
+│       ├── models.py            # UserBehavior, RecommendationCache, SimilarBooks
+│       ├── views.py             # Recommendations + trending + events
+│       ├── recommend_urls.py    # /recommend/ routes
+│       ├── event_urls.py        # /events/ routes
+│       └── migrations/
+│
+├── postgres/
+│   ├── init/
+│   │   └── 01_create_databases.sql    # CREATE DATABASE × 12
+│   └── data/
+│       ├── 02_seed_books.sql          # 24 đầu sách
+│       ├── 03_update_search_names.sql # search_name cho cover fetcher
+│       └── 04_seed_manager.sql        # Manager admin@booknest.vn / admin123
+│
+└── design-system/               # Tài liệu thiết kế UI
 ```
-
-> **Lưu ý quan trọng:** Các Dockerfile đều dùng `COPY . .` — code được **bake vào image**. Không có bind mount. Khi sửa code trên host, phải **rebuild image** (`podman compose build --no-cache <service>`) hoặc **copy thủ công vào container** (`podman cp`) để có hiệu lực ngay mà không rebuild.
 
 ---
 
 ## 3. Khởi động & quản lý
 
 ### Lệnh thường dùng
+
 ```bash
-# Khởi động toàn bộ
-podman compose up -d
+# Khởi động tất cả services
+podman compose up -d --build
+
+# Xem logs
+podman compose logs -f api-gateway
+podman compose logs -f order-service pay-service ship-service
+
+# Restart 1 service
+podman compose restart api-gateway
 
 # Xem trạng thái
-podman ps --format "{{.Names}} {{.Status}}"
-
-# Xem log
-podman logs bookstore_05-book-service-1
-
-# Rebuild 1 service (sau khi sửa code)
-podman compose build --no-cache book-service
-podman compose up -d book-service
-
-# Copy file vào container đang chạy (không cần rebuild)
-podman cp <local_file> bookstore_05-<service>-1:<container_path>
-
-# Chạy lệnh trong container
-podman exec bookstore_05-book-service-1 python manage.py migrate
-
-# Truy vấn DB trực tiếp
-podman exec bookstore_05-postgres-1 psql -U postgres -d book_service_db -c "SELECT * FROM app_book;"
+podman compose ps
 ```
 
 ### Reset hoàn toàn (xóa data)
+
 ```bash
 podman compose down
-podman stop bookstore_05-postgres-1
-podman rm -f <container_id_dùng_volume>
 podman volume rm bookstore_05_postgres-data
-podman compose build --no-cache   # rebuild tất cả image
-podman compose up -d              # khởi động lại, init scripts sẽ chạy
+podman compose up -d --build
 ```
 
-> **Cơ chế init scripts:** PostgreSQL chỉ chạy các file trong `/docker-entrypoint-initdb.d/` (mount từ `./postgres/init/`) **một lần duy nhất** khi thư mục data còn trống. Sau đó dù restart container bao nhiêu lần cũng không chạy lại. Để chạy lại → xóa volume.
->
-> **Tại sao seed không nằm trong `init/`?** Vì `initdb` chạy trước khi Django migrate — lúc đó bảng `app_book` chưa tồn tại nên INSERT sẽ lỗi. Vì vậy seed data được đặt trong `postgres/data/` và phải chạy thủ công **sau** khi tất cả service đã migrate xong.
-
 ### Seed data workflow (sau khi khởi động lần đầu hoặc reset)
+
 ```bash
-# Bước 1: Khởi động toàn bộ (để các service tự migrate)
-podman compose up -d
+# Đợi services migrate xong (khoảng 15-30s)
 
-# Bước 2: Chờ tất cả service healthy, rồi chạy seed
-podman cp postgres/data/02_seed_books.sql bookstore_05-postgres-1:/tmp/
-podman exec bookstore_05-postgres-1 psql -U postgres -f /tmp/02_seed_books.sql
+# Seed sách
+podman exec -i bookstore_05-postgres-1 \
+  psql -U postgres -d book_service_db < postgres/data/02_seed_books.sql
 
-# (Tuỳ chọn) Nếu cần update search_name riêng
-podman cp postgres/data/03_update_search_names.sql bookstore_05-postgres-1:/tmp/
-podman exec bookstore_05-postgres-1 psql -U postgres -f /tmp/03_update_search_names.sql
+# Cập nhật search_name
+podman exec -i bookstore_05-postgres-1 \
+  psql -U postgres -d book_service_db < postgres/data/03_update_search_names.sql
+
+# Seed manager admin account
+podman exec -i bookstore_05-postgres-1 \
+  psql -U postgres -d manager_service_db < postgres/data/04_seed_manager.sql
 ```
 
 ### Migration workflow (thêm field mới)
-1. Sửa `models.py` trên host
-2. Copy vào container: `podman cp book-service/app/models.py bookstore_05-book-service-1:/app/app/models.py`
-3. Tạo migration: `podman exec bookstore_05-book-service-1 python manage.py makemigrations app --name <tên>`
-4. Chạy migration: `podman exec bookstore_05-book-service-1 python manage.py migrate`
-5. Copy migration file ra host: `podman cp bookstore_05-book-service-1:/app/app/migrations/<file>.py book-service/app/migrations/`
-6. Rebuild image để lần sau không mất: `podman compose build --no-cache book-service`
+
+```bash
+# Ví dụ: book-service thêm field
+podman exec bookstore_05-book-service-1 python manage.py makemigrations
+podman exec bookstore_05-book-service-1 python manage.py migrate
+```
 
 ---
 
-## 4. Các service và API
+## 4. Ports
 
-### 4.1 book-service (port 8001 nội bộ: 8000)
+| Service                  | Port ngoài | Port container | Docker hostname         |
+|--------------------------|-----------|----------------|-------------------------|
+| api-gateway              | 8000      | 8000           | `api-gateway`           |
+| book-service             | 8001      | 8000           | `book-service`          |
+| cart-service             | 8002      | 8000           | `cart-service`          |
+| customer-service         | 8003      | 8000           | `customer-service`      |
+| catalog-service          | 8004      | 8000           | `catalog-service`       |
+| order-service            | 8005      | 8000           | `order-service`         |
+| pay-service              | 8006      | 8000           | `pay-service`           |
+| ship-service             | 8007      | 8000           | `ship-service`          |
+| staff-service            | 8008      | 8000           | `staff-service`         |
+| manager-service          | 8009      | 8000           | `manager-service`       |
+| comment-rate-service     | 8010      | 8000           | `comment-rate-service`  |
+| recommender-ai-service   | 8011      | 8000           | `recommender-ai-service`|
+| PostgreSQL               | 5432      | 5432           | `postgres`              |
+| pgAdmin                  | 8080      | 80             | `pgadmin4`              |
+
+---
+
+## 5. Các service và API
+
+### 5.1 book-service (port 8001)
+
+**Trách nhiệm:** Quản lý kho hàng (inventory): sách, giá, stock, trạng thái bán.
 
 **Models:**
 ```python
 class Book(models.Model):
-    title       = CharField(max_length=255)
-    author      = CharField(max_length=255)
-    price       = DecimalField(max_digits=10, decimal_places=2)
-    stock       = IntegerField()
-    search_name = CharField(max_length=255, blank=True, default='')
-    # search_name: tên tiếng Anh/ASCII để tìm bìa trên Open Library
-    # Ví dụ: "The Alchemist Paulo Coelho", "1984 George Orwell"
+    title        = CharField(max_length=255)
+    author       = CharField(max_length=255)
+    price        = DecimalField(max_digits=10, decimal_places=2)
+    stock        = IntegerField()
+    search_name  = CharField(max_length=255, blank=True, default='')
+    is_available = BooleanField(default=True)
+    created_at   = DateTimeField(auto_now_add=True)
+    updated_at   = DateTimeField(auto_now=True)
+
+class StockLog(models.Model):
+    book         = ForeignKey(Book, on_delete=CASCADE, related_name='stock_logs')
+    delta        = IntegerField()           # +N restock, -N order
+    reason       = CharField(max_length=100) # 'order', 'restock', 'adjustment'
+    reference_id = IntegerField(null=True)   # order_id if reason='order'
+    created_at   = DateTimeField(auto_now_add=True)
 ```
 
-**API Endpoints (prefix: `http://book-service:8000/books/`):**
-| Method | URL        | Mô tả              |
-|--------|------------|--------------------|
-| GET    | `/books/`  | Lấy toàn bộ sách  |
-| POST   | `/books/`  | Tạo sách mới       |
-| GET    | `/books/<pk>/` | Lấy 1 sách     |
+**Endpoints:**
+| Method | URL | Mô tả |
+|--------|-----|-------|
+| GET    | `/books/` | Danh sách tất cả sách |
+| POST   | `/books/` | Thêm sách mới |
+| GET    | `/books/<pk>/` | Chi tiết sách |
+| PUT    | `/books/<pk>/` | Cập nhật toàn bộ |
+| PATCH  | `/books/<pk>/` | `reduce_stock` hoặc set `stock` |
+| DELETE | `/books/<pk>/` | Xóa sách |
+| GET    | `/books/<pk>/stock/` | Lấy stock hiện tại |
+| POST   | `/books/<pk>/stock/restock/` | Nhập thêm hàng |
+| GET    | `/books/<pk>/stock/logs/` | Lịch sử xuất nhập kho |
+| PATCH  | `/books/<pk>/availability/` | Ẩn/hiện sách |
 
-**Response mẫu:**
-```json
-{
-  "id": 1,
-  "title": "Mắt Biếc",
-  "author": "Nguyễn Nhật Ánh",
-  "price": "72000.00",
-  "stock": 30,
-  "search_name": "Mat Biec Nguyen Nhat Anh"
-}
-```
+**Dữ liệu sách (24 đầu sách — xem `postgres/data/02_seed_books.sql`):**
+| ID | Tiêu đề | Tác giả | Giá | Stock |
+|----|---------|---------|-----|-------|
+| 1 | Mắt Biếc | Nguyễn Nhật Ánh | 72000 | 30 |
+| 2 | Tôi Thấy Hoa Vàng Trên Cỏ Xanh | Nguyễn Nhật Ánh | 78000 | 35 |
+| 3 | Cho Tôi Xin Một Vé Đi Tuổi Thơ | Nguyễn Nhật Ánh | 68000 | 20 |
+| 4 | Số Đỏ | Vũ Trọng Phụng | 55000 | 14 |
+| 5 | Chí Phèo | Nam Cao | 48000 | 18 |
+| 6 | Nhà Giả Kim | Paulo Coelho | 89000 | 25 |
+| 7 | Hoàng Tử Bé | Antoine de Saint-Exupéry | 55000 | 42 |
+| 8 | Không Gia Đình | Hector Malot | 65000 | 22 |
+| 9 | Cây Cam Ngọt Của Tôi | José Mauro de Vasconcelos | 82000 | 28 |
+| 10 | Bố Già | Mario Puzo | 145000 | 11 |
+| 11 | 1984 | George Orwell | 95000 | 7 |
+| 12 | The Great Gatsby | F. Scott Fitzgerald | 85000 | 6 |
+| 13 | Harry Potter và Hòn Đá Phù Thủy | J.K. Rowling | 139000 | 50 |
+| 14 | Sherlock Holmes Toàn Tập | Arthur Conan Doyle | 199000 | 9 |
+| 15 | Dune | Frank Herbert | 135000 | 18 |
+| 16 | Đắc Nhân Tâm | Dale Carnegie | 75000 | 3 |
+| 17 | Atomic Habits | James Clear | 110000 | 0 ❌ |
+| 18 | Tư Duy Nhanh Và Chậm | Daniel Kahneman | 120000 | 12 |
+| 19 | Sapiens: Lược Sử Loài Người | Yuval Noah Harari | 150000 | 8 |
+| 20 | Đừng Bao Giờ Đi Ăn Một Mình | Keith Ferrazzi | 98000 | 16 |
+| 21 | Clean Code | Robert C. Martin | 185000 | 2 |
+| 22 | The Pragmatic Programmer | Andrew Hunt | 200000 | 5 |
+| 23 | Design Patterns | Gang of Four | 250000 | 4 |
+| 24 | The Art of War | Tôn Tử | 45000 | 60 |
 
-### 4.2 cart-service (port 8002 nội bộ: 8000)
+> **Lưu ý:** Sách #17 (Atomic Habits) có `stock=0, is_available=FALSE` — dùng để test trạng thái hết hàng.
+
+---
+
+### 5.2 cart-service (port 8002)
+
+**Trách nhiệm:** Quản lý giỏ hàng tạm thời. Không xử lý checkout.
 
 **Models:**
 ```python
 class Cart(models.Model):
-    customer_id = IntegerField()  # FK logic (không FK thật) tới customer
+    customer_id = IntegerField()
 
 class CartItem(models.Model):
-    cart     = ForeignKey(Cart, on_delete=CASCADE)
-    book_id  = IntegerField()     # FK logic tới book
-    quantity = IntegerField()
+    cart       = ForeignKey(Cart, on_delete=CASCADE)
+    book_id    = IntegerField()
+    quantity   = IntegerField()
+    added_at   = DateTimeField(auto_now_add=True)
+    unit_price = DecimalField(max_digits=10, decimal_places=2, null=True)
 ```
 
-**API Endpoints (prefix: `http://cart-service:8000/carts/`):**
-| Method | URL                          | Mô tả                                          |
-|--------|------------------------------|------------------------------------------------|
-| POST   | `/carts/`                    | Get-or-create cart cho customer `{customer_id}` |
-| GET    | `/carts/<customer_id>/`      | Xem giỏ hàng (trả về list CartItem)           |
-| DELETE | `/carts/<customer_id>/clear/`| Xóa toàn bộ items (dùng sau checkout)         |
-| POST   | `/carts/items/`              | Thêm sách vào giỏ (merge nếu đã có)           |
-| PATCH  | `/carts/items/<item_id>/`    | Cập nhật số lượng (nếu qty<=0 thì xóa)        |
-| DELETE | `/carts/items/<item_id>/`    | Xóa item                                       |
+**Endpoints:**
+| Method | URL | Mô tả |
+|--------|-----|-------|
+| POST   | `/carts/` | Tạo/lấy cart (get_or_create) |
+| POST   | `/carts/items/` | Thêm item (merge quantity nếu đã có) |
+| PATCH  | `/carts/items/<item_id>/` | Cập nhật quantity |
+| DELETE | `/carts/items/<item_id>/` | Xóa item |
+| GET    | `/carts/<customer_id>/` | Lấy items trong cart |
+| DELETE | `/carts/<customer_id>/clear/` | Xóa toàn bộ cart |
 
-**Payload AddCartItem:**
-```json
-{ "customer_id": 1, "book_id": 5, "quantity": 1 }
-```
+---
 
-**Hành vi đặc biệt:**
-- `CartCreate` dùng `get_or_create` — không tạo duplicate cart
-- `ViewCart` dùng `filter().first()` (không `get()`) để tránh `MultipleObjectsReturned`
-- `ViewCart` tự heal: nếu có duplicate cart, merge items vào cart đầu tiên rồi xóa các cart thừa
-- `AddCartItem` merge quantity nếu `book_id` đã có trong cart
+### 5.3 customer-service (port 8003)
 
-### 4.3 customer-service (port 8003 nội bộ: 8000)
+**Trách nhiệm:** Tài khoản khách hàng, profile, địa chỉ giao hàng, token xác thực.
 
 **Models:**
 ```python
 class Customer(models.Model):
     name          = CharField(max_length=255)
     email         = EmailField(unique=True)
-    password_hash = CharField(max_length=255, default='')
-    # Dùng Django's make_password / check_password (PBKDF2)
+    password_hash = CharField(max_length=255)
+
+class CustomerAddress(models.Model):
+    customer   = ForeignKey(Customer, on_delete=CASCADE, related_name='addresses')
+    label      = CharField(max_length=100)
+    full_name  = CharField(max_length=255)
+    phone      = CharField(max_length=20)
+    street     = TextField()
+    district   = CharField(max_length=100)
+    city       = CharField(max_length=100)
+    is_default = BooleanField(default=False)
+
+class CustomerToken(models.Model):
+    customer   = ForeignKey(Customer, on_delete=CASCADE, related_name='tokens')
+    token      = CharField(max_length=255, unique=True)
+    expires_at = DateTimeField()
+    created_at = DateTimeField(auto_now_add=True)
 ```
 
-**API Endpoints (prefix: `http://customer-service:8000/customers/`):**
-| Method | URL                   | Mô tả                              |
-|--------|-----------------------|------------------------------------|
-| GET    | `/customers/`         | Lấy danh sách customers            |
-| POST   | `/customers/`         | Đăng ký (tự tạo cart qua cart-service) |
-| POST   | `/customers/login/`   | Đăng nhập, trả về `{id, name, email}` |
-
-**Hành vi đăng ký:** Sau khi tạo Customer, tự động gọi `POST /carts/` để tạo cart cho customer mới.
-
-### 4.4 api-gateway (port 8000, UI chính)
-
-**URL patterns:**
-| URL                                   | View                     | Mô tả                        |
-|---------------------------------------|--------------------------|------------------------------|
-| `/`                                   | `home`                   | Trang chủ                    |
-| `/books/`                             | `book_list`              | Danh sách sách               |
-| `/books/<id>/`                        | `book_detail`            | Chi tiết sách                |
-| `/cart/<customer_id>/`                | `view_cart`              | Giỏ hàng                     |
-| `/register/`                          | `register`               | Đăng ký                      |
-| `/login/`                             | `login`                  | Đăng nhập                    |
-| `/logout/`                            | `logout`                 | Đăng xuất                    |
-| `/books/<id>/add-to-cart/`            | `add_to_cart`            | Thêm vào giỏ (redirect)      |
-| `/books/<id>/add-to-cart/ajax/`       | `add_to_cart_ajax`       | Thêm vào giỏ (JSON/AJAX)     |
-| `/cart/update/<item_id>/ajax/`        | `update_cart_item_ajax`  | Cập nhật qty (JSON/AJAX)     |
-| `/cart/remove/<item_id>/ajax/`        | `remove_from_cart_ajax`  | Xóa item (JSON/AJAX)         |
-| `/checkout/`                          | `checkout`               | Thanh toán (xóa cart)        |
-
-**Session keys:**
-- `customer_id` — ID của customer đang đăng nhập
-- `customer_name` — Tên hiển thị
-
-**Helper functions trong views.py:**
-- `_current_customer(request)` → `(id, name)` hoặc `(None, None)`
-- `_require_login(request)` → `bool`
-- `_get_or_create_cart_id(customer_id)` → `cart.id` hoặc `None`
-- `_cart_item_count(customer_id)` → `int` (tổng quantity)
-- `_base_ctx(request)` → `dict` với `customer_id`, `customer_name`, `cart_count`
-
-**Context truyền vào template:**
-- Tất cả template đều nhận: `customer_id`, `customer_name`, `cart_count`
-- `books.html.j2` thêm: `books` (list), `books_json` (JSON string cho JS)
-- `cart.html.j2` thêm: `items` (enriched với `book` và `subtotal`), `total`
+**Endpoints:**
+| Method | URL | Mô tả |
+|--------|-----|-------|
+| POST   | `/customers/` | Đăng ký |
+| POST   | `/customers/login/` | Đăng nhập |
+| POST   | `/customers/verify/` | Xác minh token |
+| GET    | `/customers/<id>/` | Lấy profile |
+| PUT    | `/customers/<id>/` | Cập nhật profile |
+| PATCH  | `/customers/<id>/password/` | Đổi mật khẩu |
+| GET    | `/customers/<id>/addresses/` | Danh sách địa chỉ |
+| POST   | `/customers/<id>/addresses/` | Thêm địa chỉ |
+| PUT    | `/customers/<id>/addresses/<addr_id>/` | Sửa địa chỉ |
+| DELETE | `/customers/<id>/addresses/<addr_id>/` | Xóa địa chỉ |
+| PATCH  | `/customers/<id>/addresses/<addr_id>/default/` | Đặt mặc định |
 
 ---
 
-## 5. Frontend (Templates)
+### 5.4 catalog-service (port 8004)
+
+**Trách nhiệm:** Quản lý danh mục, thể loại, tag, metadata sách (description, ISBN, cover_id, publisher). Tách khỏi book-service.
+
+**Models:**
+```python
+class Category(models.Model):
+    name        = CharField(max_length=100, unique=True)
+    slug        = SlugField(unique=True)
+    description = TextField(blank=True)
+    parent      = ForeignKey('self', null=True, blank=True, on_delete=SET_NULL)
+
+class Tag(models.Model):
+    name = CharField(max_length=50, unique=True)
+    slug = SlugField(unique=True)
+
+class BookCatalog(models.Model):
+    book_id      = IntegerField(unique=True)
+    category     = ForeignKey(Category, on_delete=SET_NULL, null=True)
+    tags         = ManyToManyField(Tag, blank=True)
+    cover_id     = CharField(max_length=50, blank=True)
+    language     = CharField(max_length=10, default='vi')
+    pages        = IntegerField(null=True)
+    publisher    = CharField(max_length=255, blank=True)
+    published_at = DateField(null=True)
+    description  = TextField(blank=True)
+    isbn         = CharField(max_length=20, blank=True)
+```
+
+**Endpoints:**
+| Method | URL | Mô tả |
+|--------|-----|-------|
+| GET    | `/categories/` | Danh sách thể loại |
+| POST   | `/categories/` | Tạo thể loại |
+| GET    | `/categories/<slug>/books/` | Sách theo thể loại |
+| GET    | `/tags/` | Danh sách tag |
+| GET    | `/catalog/books/` | Tất cả catalog entries |
+| GET    | `/catalog/books/<book_id>/` | Catalog 1 cuốn |
+| POST   | `/catalog/books/` | Tạo catalog entry |
+| PUT    | `/catalog/books/<book_id>/` | Cập nhật catalog |
+| DELETE | `/catalog/books/<book_id>/` | Xóa catalog entry |
+
+---
+
+### 5.5 order-service (port 8005)
+
+**Trách nhiệm:** Vòng đời đơn hàng từ checkout đến delivery. Điều phối giảm stock + xóa cart + tạo payment.
+
+**Models:**
+```python
+class Order(models.Model):
+    STATUS_CHOICES = [
+        ('pending', 'Chờ xác nhận'), ('confirmed', 'Đã xác nhận'),
+        ('packing', 'Đang đóng gói'), ('shipping', 'Đang giao hàng'),
+        ('delivered', 'Đã giao'), ('cancelled', 'Đã huỷ'),
+        ('refunded', 'Đã hoàn tiền'),
+    ]
+    customer_id      = IntegerField()
+    status           = CharField(max_length=20, default='pending')
+    total_amount     = DecimalField(max_digits=12, decimal_places=2)
+    shipping_address = JSONField(default=dict)
+    note             = TextField(blank=True)
+    created_at       = DateTimeField(auto_now_add=True)
+    updated_at       = DateTimeField(auto_now=True)
+
+class OrderItem(models.Model):
+    order       = ForeignKey(Order, on_delete=CASCADE, related_name='items')
+    book_id     = IntegerField()
+    book_title  = CharField(max_length=255)    # snapshot
+    book_author = CharField(max_length=255)    # snapshot
+    unit_price  = DecimalField(max_digits=10, decimal_places=2)
+    quantity    = IntegerField()
+    subtotal    = DecimalField(max_digits=12, decimal_places=2)
+
+class OrderStatusLog(models.Model):
+    order      = ForeignKey(Order, on_delete=CASCADE, related_name='logs')
+    old_status = CharField(max_length=20)
+    new_status = CharField(max_length=20)
+    changed_by = CharField(max_length=50)    # 'system', 'staff:<id>', 'customer'
+    note       = TextField(blank=True)
+    created_at = DateTimeField(auto_now_add=True)
+```
+
+**Endpoints:**
+| Method | URL | Mô tả |
+|--------|-----|-------|
+| POST   | `/orders/` | Tạo đơn hàng (checkout) |
+| GET    | `/orders/` | Danh sách tất cả đơn (admin) |
+| GET    | `/orders/<id>/` | Chi tiết đơn |
+| GET    | `/orders/customer/<customer_id>/` | Đơn hàng của customer |
+| PATCH  | `/orders/<id>/status/` | Cập nhật trạng thái |
+| POST   | `/orders/<id>/cancel/` | Huỷ đơn (chỉ pending) |
+| GET    | `/orders/<id>/logs/` | Lịch sử thay đổi status |
+
+**Checkout flow (POST /orders/):**
+1. Nhận `customer_id`, `items[]`, `shipping_address`, `note`
+2. Snapshot thông tin sách từ book-service
+3. `PATCH /books/<id>/ {reduce_stock}` cho từng item
+4. `DELETE /carts/<customer_id>/clear/`
+5. `POST /payments/` tạo payment (cod mặc định)
+6. Trả về order data
+
+---
+
+### 5.6 pay-service (port 8006)
+
+**Trách nhiệm:** Quản lý thanh toán. COD mặc định, mở rộng cho VNPay/MoMo sau.
+
+**Models:**
+```python
+class Payment(models.Model):
+    METHOD_CHOICES = [('cod', 'Tiền mặt'), ('bank', 'Chuyển khoản'),
+                      ('momo', 'MoMo'), ('vnpay', 'VNPay')]
+    STATUS_CHOICES = [('pending', 'Chờ'), ('paid', 'Đã TT'),
+                      ('failed', 'Thất bại'), ('refunded', 'Đã hoàn')]
+
+    order_id       = IntegerField(unique=True)
+    customer_id    = IntegerField()
+    amount         = DecimalField(max_digits=12, decimal_places=2)
+    method         = CharField(max_length=20, default='cod')
+    status         = CharField(max_length=20, default='pending')
+    transaction_id = CharField(max_length=255, blank=True)
+    paid_at        = DateTimeField(null=True)
+    created_at     = DateTimeField(auto_now_add=True)
+    updated_at     = DateTimeField(auto_now=True)
+
+class Refund(models.Model):
+    payment    = ForeignKey(Payment, on_delete=CASCADE, related_name='refunds')
+    amount     = DecimalField(max_digits=12, decimal_places=2)
+    reason     = TextField()
+    status     = CharField(max_length=20, default='pending')
+    created_at = DateTimeField(auto_now_add=True)
+```
+
+**Endpoints:**
+| Method | URL | Mô tả |
+|--------|-----|-------|
+| GET    | `/payments/` | Danh sách payments |
+| POST   | `/payments/` | Tạo payment |
+| GET    | `/payments/<id>/` | Chi tiết |
+| GET    | `/payments/order/<order_id>/` | Payment theo đơn |
+| POST   | `/payments/<id>/confirm/` | Xác nhận thanh toán |
+| POST   | `/payments/<id>/refund/` | Yêu cầu hoàn tiền |
+| POST   | `/payments/webhook/` | Payment gateway callback |
+
+---
+
+### 5.7 ship-service (port 8007)
+
+**Trách nhiệm:** Quản lý vận chuyển, tracking, phân công shipper.
+
+**Models:**
+```python
+class Shipment(models.Model):
+    STATUS_CHOICES = [
+        ('pending', 'Chờ lấy hàng'), ('picked_up', 'Đã lấy hàng'),
+        ('in_transit', 'Đang vận chuyển'), ('delivered', 'Đã giao'),
+        ('failed', 'Giao thất bại'), ('returned', 'Đã hoàn hàng'),
+    ]
+    order_id        = IntegerField(unique=True)
+    staff_id        = IntegerField(null=True)       # shipper
+    status          = CharField(max_length=20, default='pending')
+    tracking_code   = CharField(max_length=50, unique=True)  # auto: BN-XXXX
+    estimated_date  = DateField(null=True)
+    delivered_at    = DateTimeField(null=True)
+    recipient_name  = CharField(max_length=255)
+    recipient_phone = CharField(max_length=20)
+    address         = TextField()
+    created_at      = DateTimeField(auto_now_add=True)
+    updated_at      = DateTimeField(auto_now=True)
+
+class ShipmentLog(models.Model):
+    shipment   = ForeignKey(Shipment, on_delete=CASCADE, related_name='logs')
+    status     = CharField(max_length=20)
+    location   = CharField(max_length=255, blank=True)
+    note       = TextField(blank=True)
+    created_at = DateTimeField(auto_now_add=True)
+```
+
+**Endpoints:**
+| Method | URL | Mô tả |
+|--------|-----|-------|
+| POST   | `/shipments/` | Tạo shipment |
+| GET    | `/shipments/<id>/` | Chi tiết |
+| GET    | `/shipments/order/<order_id>/` | Shipment theo đơn |
+| PATCH  | `/shipments/<id>/status/` | Cập nhật status |
+| GET    | `/shipments/<id>/track/` | Tracking logs (public) |
+| PATCH  | `/shipments/<id>/assign/` | Phân công shipper |
+
+---
+
+### 5.8 staff-service (port 8008)
+
+**Trách nhiệm:** Quản lý tài khoản nhân viên. Token-based auth.
+
+**Models:**
+```python
+class Staff(models.Model):
+    ROLE_CHOICES = [('warehouse', 'Kho hàng'), ('support', 'Hỗ trợ'), ('shipper', 'Giao hàng')]
+    name          = CharField(max_length=255)
+    email         = EmailField(unique=True)
+    password_hash = CharField(max_length=255)       # SHA-256
+    role          = CharField(max_length=50, default='support')
+    is_active     = BooleanField(default=True)
+    created_at    = DateTimeField(auto_now_add=True)
+
+class StaffSession(models.Model):
+    staff      = ForeignKey(Staff, on_delete=CASCADE, related_name='sessions')
+    token      = CharField(max_length=255, unique=True)
+    expires_at = DateTimeField()
+    created_at = DateTimeField(auto_now_add=True)
+```
+
+**Endpoints:**
+| Method | URL | Mô tả |
+|--------|-----|-------|
+| GET    | `/staff/` | Danh sách staff |
+| POST   | `/staff/` | Tạo staff |
+| GET    | `/staff/<id>/` | Chi tiết |
+| PUT    | `/staff/<id>/` | Cập nhật |
+| PATCH  | `/staff/<id>/` | Toggle is_active |
+| DELETE | `/staff/<id>/` | Xóa |
+| POST   | `/staff/login/` | Đăng nhập → token |
+| POST   | `/staff/logout/` | Thu hồi token (Header: `X-Staff-Token`) |
+| GET    | `/staff/verify/` | Xác minh token (Header: `X-Staff-Token`) |
+
+---
+
+### 5.9 manager-service (port 8009)
+
+**Trách nhiệm:** Quản lý tài khoản quản trị cấp cao. Thay thế admin hardcode cũ.
+
+**Models:**
+```python
+class Manager(models.Model):
+    name          = CharField(max_length=255)
+    email         = EmailField(unique=True)
+    password_hash = CharField(max_length=255)       # SHA-256
+    is_superadmin = BooleanField(default=False)
+    created_at    = DateTimeField(auto_now_add=True)
+
+class ManagerSession(models.Model):
+    manager    = ForeignKey(Manager, on_delete=CASCADE, related_name='sessions')
+    token      = CharField(max_length=255, unique=True)
+    expires_at = DateTimeField()
+    created_at = DateTimeField(auto_now_add=True)
+```
+
+**Endpoints:**
+| Method | URL | Mô tả |
+|--------|-----|-------|
+| GET    | `/managers/` | Danh sách managers |
+| POST   | `/managers/` | Tạo manager |
+| GET    | `/managers/<id>/` | Chi tiết |
+| PUT    | `/managers/<id>/` | Cập nhật |
+| DELETE | `/managers/<id>/` | Xóa |
+| POST   | `/managers/login/` | Đăng nhập → token |
+| POST   | `/managers/logout/` | Thu hồi token (Header: `X-Manager-Token`) |
+| GET    | `/managers/verify/` | Xác minh token (Header: `X-Manager-Token`) |
+
+**Admin credentials (seed):** `admin@booknest.vn` / `admin123`
+
+---
+
+### 5.10 comment-rate-service (port 8010)
+
+**Trách nhiệm:** Đánh giá sao + bình luận. Chỉ customer đã mua mới được đánh giá.
+
+**Models:**
+```python
+class Review(models.Model):
+    book_id       = IntegerField()
+    customer_id   = IntegerField()
+    order_id      = IntegerField()
+    rating        = IntegerField()    # 1–5
+    title         = CharField(max_length=200, blank=True)
+    body          = TextField(blank=True)
+    is_verified   = BooleanField(default=True)
+    is_visible    = BooleanField(default=True)
+    helpful_count = IntegerField(default=0)
+    class Meta:
+        unique_together = ('book_id', 'customer_id', 'order_id')
+
+class ReviewHelpful(models.Model):
+    review      = ForeignKey(Review, on_delete=CASCADE)
+    customer_id = IntegerField()
+    class Meta:
+        unique_together = ('review', 'customer_id')
+
+class BookRatingSummary(models.Model):
+    book_id       = IntegerField(unique=True)
+    avg_rating    = FloatField(default=0)
+    total_reviews = IntegerField(default=0)
+    rating_1..5   = IntegerField(default=0)
+```
+
+**Endpoints:**
+| Method | URL | Mô tả |
+|--------|-----|-------|
+| GET    | `/reviews/books/<book_id>/` | Reviews của sách |
+| POST   | `/reviews/` | Tạo review |
+| GET    | `/reviews/<id>/` | Chi tiết |
+| PUT    | `/reviews/<id>/` | Sửa (chính chủ) |
+| DELETE | `/reviews/<id>/` | Xóa |
+| PATCH  | `/reviews/<id>/visibility/` | Ẩn/hiện (staff) |
+| POST   | `/reviews/<id>/helpful/` | Toggle hữu ích |
+| GET    | `/ratings/<book_id>/` | Rating summary |
+
+---
+
+### 5.11 recommender-ai-service (port 8011)
+
+**Trách nhiệm:** Gợi ý sách cá nhân hoá. Simple collaborative filtering.
+
+**Models:**
+```python
+class UserBehavior(models.Model):
+    EVENT_TYPES = [('view', 'Xem'), ('add_cart', 'Giỏ'), ('purchase', 'Mua'), ('rate', 'Rate')]
+    customer_id = IntegerField()
+    book_id     = IntegerField()
+    event_type  = CharField(max_length=20)
+    value       = FloatField(default=1.0)
+    created_at  = DateTimeField(auto_now_add=True)
+
+class RecommendationCache(models.Model):
+    customer_id = IntegerField(unique=True)
+    book_ids    = JSONField()
+    algorithm   = CharField(max_length=50, default='simple_collab')
+    computed_at = DateTimeField(auto_now=True)
+
+class SimilarBooks(models.Model):
+    book_id     = IntegerField(unique=True)
+    similar_ids = JSONField()
+    computed_at = DateTimeField(auto_now=True)
+```
+
+**Endpoints:**
+| Method | URL | Mô tả |
+|--------|-----|-------|
+| GET    | `/recommend/<customer_id>/` | Gợi ý cá nhân |
+| GET    | `/recommend/similar/<book_id>/` | Sách tương tự |
+| GET    | `/recommend/trending/` | Trending (30 ngày) |
+| POST   | `/recommend/recompute/<customer_id>/` | Tái tính gợi ý |
+| POST   | `/events/` | Ghi nhận behavior event |
+
+---
+
+### 5.12 api-gateway (port 8000)
+
+**Trách nhiệm:** UI chính. Django Templates + Session auth. Không chứa business logic — chỉ điều phối HTTP calls.
+
+**Service URL constants (trong views.py):**
+```python
+BOOK_SERVICE_URL       = "http://book-service:8000"
+CART_SERVICE_URL       = "http://cart-service:8000"
+CUSTOMER_SERVICE_URL   = "http://customer-service:8000"
+CATALOG_SERVICE_URL    = "http://catalog-service:8000"
+ORDER_SERVICE_URL      = "http://order-service:8000"
+PAY_SERVICE_URL        = "http://pay-service:8000"
+SHIP_SERVICE_URL       = "http://ship-service:8000"
+STAFF_SERVICE_URL      = "http://staff-service:8000"
+MANAGER_SERVICE_URL    = "http://manager-service:8000"
+COMMENT_RATE_SERVICE_URL = "http://comment-rate-service:8000"
+RECOMMENDER_SERVICE_URL  = "http://recommender-ai-service:8000"
+```
+
+**Key routes:**
+
+| URL | View | Mô tả |
+|-----|------|-------|
+| `/` | `home` | Trang chủ + trending + personal recs |
+| `/books/` | `book_list` | Danh sách sách + categories |
+| `/books/<id>/` | `book_detail` | Chi tiết + reviews + similar books |
+| `/cart/<id>/` | `view_cart` | Giỏ hàng |
+| `/checkout/` | `checkout` | → `POST order-service/orders/` |
+| `/orders/` | `order_list` | Lịch sử đơn hàng |
+| `/orders/<id>/` | `order_detail` | Chi tiết đơn + payment + shipment |
+| `/orders/<id>/track/` | `order_track` | Tracking shipment |
+| `/orders/<id>/cancel/` | `order_cancel` | Huỷ đơn pending |
+| `/profile/` | `customer_profile` | Profile + addresses |
+| `/books/<id>/review/` | `submit_review` | Đánh giá sách |
+| `/register/` | `register` | Đăng ký |
+| `/login/` | `login` | Đăng nhập |
+| `/logout/` | `logout` | Đăng xuất |
+| `/admin-panel/login/` | `admin_login` | Admin login (manager-service) |
+| `/admin-panel/books/` | `admin_books` | Quản lý sách |
+| `/admin-panel/orders/` | `admin_orders` | Quản lý đơn hàng |
+| `/admin-panel/staff/` | `admin_staff_list` | Quản lý nhân viên |
+| `/admin-panel/managers/` | `admin_manager_list` | Quản lý quản trị viên |
+| `/admin-panel/categories/` | `admin_categories` | Quản lý danh mục |
+
+---
+
+## 6. Frontend (Templates)
 
 ### Template engine
-- **Jinja2-style** nhưng thực ra là **Django Template Language** (DTL) — file `.html.j2` là quy ước đặt tên, không phải Jinja2 thật
-- Tất cả template extends `base.html.j2`
-- Template loader: `django.template.loaders.filesystem.Loader` từ `templates/`
+- **Jinja2** via Django's `django.template.backends.django.DjangoTemplates`
+- Files: `templates/app/*.html.j2`
+- Variable: `{{ variable }}`, block: `{% block content %}{% endblock %}`
 
 ### Styling
-- **Tailwind CSS** dùng browser CDN (`@tailwindcss/browser@4`) — không cần build step
-- Custom CSS viết trong `<style type="text/tailwindcss">` — Tailwind browser build sẽ xử lý
-- **Không có file CSS riêng** — toàn bộ style inline trong template
+- **Tailwind CSS** via browser CDN (no build pipeline)
+- `<script src="https://cdn.tailwindcss.com"></script>` in `base.html.j2`
 
-### Design system (định nghĩa trong `base.html.j2`)
-| Class | Mô tả |
-|-------|-------|
-| `.glass` | Card kính mờ (backdrop-filter blur) dùng cho section |
-| `.glass-card` | Card kính nhỏ hơn, có hover effect translateY |
-| `.gradient-text` | Text gradient tím → hồng → cyan |
-| `.btn-primary` | Button gradient tím-hồng |
-| `.btn-cta` | Button gradient cyan |
-| `.btn-ghost` | Button viền tím trong suốt |
-| `.badge` | Base badge |
-| `.badge-purple/pink/cyan/red/green` | Badge nền sáng (dùng trên nền trắng) |
-| `.badge-solid-green/pink/red/purple/amber/slate` | Badge đặc (dùng đè lên ảnh) |
-| `.mesh-bg` | Background gradient mesh tím-hồng |
-| `.navbar` | Fixed navbar có glass effect |
-| `.page-content` | `padding-top: 5.5rem` (bù cho fixed navbar) |
-
-**Font:**
-- Heading: `Roboto Slab` (serif, var `--font-heading`)
-- Body: `Roboto` (sans-serif, var `--font-body`)
-
-**Màu chủ đạo:**
-- Primary: `#7C3AED` (tím)
-- Secondary: `#EC4899` (hồng)
-- CTA: `#06B6D4` (cyan)
-- Text: `#1E1B4B` (tím đậm)
-- Muted: `#6B7280` (xám)
-- Background: `#FAF5FF` (tím rất nhạt)
-
-### Toast system (global, trong `base.html.j2`)
-```javascript
-// Gọi từ bất kỳ trang nào
-window.BookNest.showToast(title, body, type)
-// type: 'success' | 'error' | 'info'  (default: 'success')
-window.BookNest.hideToast()
-```
-- DOM element: `#bn-toast` (fixed, top-right)
-- Django messages tự động pipe vào toast qua script đọc `#django-messages-data`
-- Auto-hide sau 3800ms
+### Design system (trong `base.html.j2`)
+- **Colors:** Indigo primary, emerald success, red danger
+- **Navbar:** Logo + Books + Cart badge + Profile + Admin (nếu is_admin)
+- **Toast system:** `window.BookNest.showToast(title, body, type)`
 
 ### Cover Fetcher (client-side, trong `base.html.j2`)
-Tự động chạy sau DOM ready, tìm tất cả `img[data-cover-title]` và resolve cover từ Open Library.
-
-**Cách dùng trong template:**
-```html
-<img
-  data-cover-title="{{ book.title }}"
-  data-cover-author="{{ book.author }}"
-  data-cover-search="{{ book.search_name }}"  {# ưu tiên khi có #}
-  alt="Bìa sách {{ book.title }}"
-  style="opacity: 0;"
-/>
-<div class="cover-fallback">...</div>  {# ẩn đi khi cover load xong #}
+```javascript
+// Sử dụng Open Library Search API
+// 1. Ưu tiên data-cover-search (search_name)
+// 2. Fallback: transliterate(title + author) → search Open Library
+// 3. Cache in sessionStorage (prefix 'olcv2_')
+// 4. Detect placeholder images (tiny bytes / 1×1)
 ```
-
-**Logic ưu tiên:**
-1. Nếu có `data-cover-search` → dùng làm query `q=<search_name>` gọi Open Library Search API (bỏ qua transliterate)
-2. Nếu không → transliterate `title` + `author` sang ASCII rồi dùng `title=` + `author=`
-
-**Cache:** `sessionStorage` với prefix `bncover_v3:` (bump version khi thay đổi logic)
-
-**API gọi:**
-- Search: `https://openlibrary.org/search.json?q=...&limit=1&fields=cover_i,cover_edition_key,title`
-- Cover: `https://covers.openlibrary.org/b/id/<cover_i>-L.jpg` hoặc `/b/olid/<olid>-L.jpg`
-
-**Stagger:** 100ms/img để tránh rate-limit Open Library
-
----
-
-## 6. Dữ liệu sách (24 đầu sách)
-
-| ID | Tiêu đề | Tác giả | search_name (Open Library query) |
-|----|---------|---------|----------------------------------|
-| 1  | Mắt Biếc | Nguyễn Nhật Ánh | Mat Biec Nguyen Nhat Anh |
-| 2  | Tôi Thấy Hoa Vàng Trên Cỏ Xanh | Nguyễn Nhật Ánh | The Yellow Flowers on the Green Grass Nguyen Nhat Anh |
-| 3  | Cho Tôi Xin Một Vé Đi Tuổi Thơ | Nguyễn Nhật Ánh | A Ticket to Childhood Nguyen Nhat Anh |
-| 4  | Số Đỏ | Vũ Trọng Phụng | Dumb Luck Vu Trong Phung |
-| 5  | Chí Phèo | Nam Cao | Chi Pheo Nam Cao |
-| 6  | Nhà Giả Kim | Paulo Coelho | The Alchemist Paulo Coelho |
-| 7  | Hoàng Tử Bé | Antoine de Saint-Exupéry | The Little Prince Antoine de Saint-Exupery |
-| 8  | Không Gia Đình | Hector Malot | Nobody's Boy Hector Malot |
-| 9  | Cây Cam Ngọt Của Tôi | José Mauro de Vasconcelos | My Sweet Orange Tree Jose Mauro de Vasconcelos |
-| 10 | Bố Già | Mario Puzo | The Godfather Mario Puzo |
-| 11 | 1984 | George Orwell | 1984 George Orwell |
-| 12 | The Great Gatsby | F. Scott Fitzgerald | The Great Gatsby F. Scott Fitzgerald |
-| 13 | Harry Potter và Hòn Đá Phù Thủy | J.K. Rowling | Harry Potter and the Philosopher's Stone J.K. Rowling |
-| 14 | Sherlock Holmes Toàn Tập | Arthur Conan Doyle | The Complete Sherlock Holmes Arthur Conan Doyle |
-| 15 | Dune | Frank Herbert | Dune Frank Herbert |
-| 16 | Đắc Nhân Tâm | Dale Carnegie | How to Win Friends and Influence People Dale Carnegie |
-| 17 | Atomic Habits | James Clear | Atomic Habits James Clear |
-| 18 | Tư Duy Nhanh Và Chậm | Daniel Kahneman | Thinking Fast and Slow Daniel Kahneman |
-| 19 | Sapiens: Lược Sử Loài Người | Yuval Noah Harari | Sapiens A Brief History of Humankind Yuval Noah Harari |
-| 20 | Đừng Bao Giờ Đi Ăn Một Mình | Keith Ferrazzi | Never Eat Alone Keith Ferrazzi |
-| 21 | Clean Code | Robert C. Martin | Clean Code Robert C. Martin |
-| 22 | The Pragmatic Programmer | Andrew Hunt | The Pragmatic Programmer Andrew Hunt |
-| 23 | Design Patterns | Gang of Four | Design Patterns Elements of Reusable Object-Oriented Software Erich Gamma |
-| 24 | The Art of War | Tôn Tử | The Art of War Sun Tzu |
 
 ---
 
@@ -423,55 +869,61 @@ Tự động chạy sau DOM ready, tìm tất cả `img[data-cover-title]` và r
 
 ### Đăng ký
 ```
-Browser → POST /register/ → api-gateway
-  → POST http://customer-service/customers/ (tạo customer, hash password)
-    → POST http://cart-service/carts/ (tạo cart cho customer mới)
-  → session["customer_id"] = id, session["customer_name"] = name
-  → redirect /
+Browser POST /register/
+  → api-gateway → customer-service POST /customers/
+  → customer-service → cart-service POST /carts/ (tạo cart)
+  ← session: customer_id, customer_name
+  → redirect home
 ```
 
 ### Đăng nhập
 ```
-Browser → POST /login/ → api-gateway
-  → POST http://customer-service/customers/login/ (check password hash)
-  → session["customer_id"] = id, session["customer_name"] = name
-  → redirect next hoặc /
+Browser POST /login/
+  → api-gateway → customer-service POST /customers/login/
+  ← session: customer_id, customer_name
+  → redirect home
 ```
 
-### Thêm vào giỏ (AJAX — books list)
+### Checkout (NEW — qua order-service)
 ```
-Browser → POST /books/<id>/add-to-cart/ajax/ (fetch JSON)
-  → api-gateway → POST http://cart-service/carts/items/
-    { customer_id, book_id, quantity }
-  → cart-service get_or_create cart, merge qty nếu book đã có
-  → api-gateway gọi lại GET /carts/<id>/ để đếm cart_count
-  → JSON { ok: true, cart_count: N }
-  → JS cập nhật badge navbar, hiện toast
-```
-
-### Thêm vào giỏ (form redirect — book detail)
-```
-Browser → POST /books/<id>/add-to-cart/ → api-gateway
-  → POST http://cart-service/carts/items/
-  → messages.success(...)
-  → redirect /books/<id>/
+Browser POST /checkout/
+  → api-gateway
+    → cart-service GET /carts/<id>/ (lấy items)
+    → order-service POST /orders/ {customer_id, items, shipping_address}
+      → book-service PATCH /books/<id>/ (reduce_stock × N)
+      → cart-service DELETE /carts/<id>/clear/
+      → pay-service POST /payments/ (tạo payment COD)
+    ← order_id
+    → recommender POST /events/ (purchase × N)
+  → redirect /orders/<order_id>/
 ```
 
-### Xem giỏ hàng
+### Admin Login (NEW — qua manager-service)
 ```
-Browser → GET /cart/<customer_id>/ → api-gateway
-  → GET http://cart-service/carts/<customer_id>/ (list CartItems)
-  → Với mỗi item: GET http://book-service/books/<book_id>/ (lấy thông tin sách)
-  → Render cart.html.j2 với enriched items + total
-  → Cover ảnh bìa resolve client-side qua JS (không server-side)
+Browser POST /admin-panel/login/
+  → api-gateway → manager-service POST /managers/login/ {email, password}
+  ← token → session: admin_token, is_admin, admin_name
+  → redirect /admin-panel/books/
 ```
 
-### Checkout
+### Admin Verify (mỗi request admin)
 ```
-Browser → POST /checkout/ → api-gateway
-  → GET cart items + enrich với book info
-  → DELETE http://cart-service/carts/<id>/clear/ (xóa toàn bộ items)
-  → Render checkout_success.html.j2 (không redirect, hiện kết quả)
+api-gateway → manager-service GET /managers/verify/ (Header: X-Manager-Token)
+  ← { valid: true, manager_id, name, is_superadmin }
+```
+
+### Order Status Flow (Admin)
+```
+Admin PATCH order status "confirmed"
+  → api-gateway
+    → order-service PATCH /orders/<id>/status/ {status: "confirmed"}
+    → ship-service POST /shipments/ (tạo shipment)
+
+Admin PATCH shipment status "delivered"
+  → api-gateway
+    → ship-service PATCH /shipments/<id>/status/ {status: "delivered"}
+    → order-service PATCH /orders/<id>/status/ {status: "delivered"}  (auto)
+    → pay-service POST /payments/<id>/confirm/ (auto COD confirm)
 ```
 
 ---
@@ -479,32 +931,28 @@ Browser → POST /checkout/ → api-gateway
 ## 8. AJAX Cart API (JSON responses)
 
 ### `POST /books/<id>/add-to-cart/ajax/`
-**Response thành công:**
 ```json
-{ "ok": true, "cart_count": 3 }
-```
-**Response lỗi:**
-```json
-{ "ok": false, "error": "login_required" }   // 401
-{ "ok": false, "error": "cart-service lỗi 502" }  // 502
+// Success:
+{ "ok": true, "cart_count": 5 }
+// Error:
+{ "ok": false, "error": "cart-service lỗi 502" }
+// Login required:
+{ "ok": false, "error": "login_required" }
 ```
 
 ### `POST /cart/update/<item_id>/ajax/`
-**Body:** `quantity=<int>`
-**Response:**
 ```json
 {
   "ok": true,
   "deleted": false,
-  "quantity": 2,
-  "item_subtotal": 144000.0,
-  "grand_total": 289000.0,
-  "cart_count": 3
+  "quantity": 3,
+  "item_subtotal": 135000.0,
+  "grand_total": 280000.0,
+  "cart_count": 5
 }
 ```
 
 ### `POST /cart/remove/<item_id>/ajax/`
-**Response:**
 ```json
 {
   "ok": true,
@@ -516,42 +964,122 @@ Browser → POST /checkout/ → api-gateway
 
 ---
 
-## 9. Các vấn đề đã biết & giải pháp
+## 9. Auth Token Flow
 
-| Vấn đề | Nguyên nhân | Giải pháp đã áp dụng |
-|--------|-------------|----------------------|
-| `MultipleObjectsReturned` trong ViewCart | Có duplicate Cart cho cùng customer_id | Dùng `filter().first()` + healing loop |
-| Cover không load (cache null cũ) | sessionStorage cache version cũ lưu `null` | Bump `CACHE_PREFIX` lên `bncover_v3:` |
-| `img.onload` không fire khi ảnh cached | Browser không re-fire event nếu `src` đã cached | Gán `onload`/`onerror` trước `src`, check `img.complete` sau |
-| Tiếng Việt không tìm được trên Open Library | Unicode không được nhận dạng | Thêm field `search_name` (tên ASCII/tiếng Anh) vào DB |
-| Init scripts không chạy lại sau restart | Postgres chỉ chạy initdb khi volume trống | Phải xóa volume `bookstore_05_postgres-data` để reset |
-| Seed lỗi "relation does not exist" | Seed chạy trước Django migrate | Seed nằm trong `postgres/data/`, chạy thủ công sau `podman compose up -d` |
-| Code sửa trên host không có hiệu lực | Image được bake, không có bind mount | `podman cp` hoặc `podman compose build --no-cache` |
+### Customer auth
+- **Session-based** (Django sessions trong api-gateway)
+- `request.session["customer_id"]`, `request.session["customer_name"]`
+
+### Manager/Staff auth
+- **Token-based** via custom session tokens
+- Login → service trả `token` + `expires_at`
+- api-gateway lưu token trong Django session
+- Mỗi request verify token qua `GET /managers/verify/` hoặc `/staff/verify/`
+- Header: `X-Manager-Token` hoặc `X-Staff-Token`
 
 ---
 
-## 10. Stack & dependencies chính
+## 10. Cross-service Design Rules
 
-| Thành phần | Phiên bản / Gói |
-|-----------|-----------------|
-| Python | 3.14-slim (Docker image) |
-| Django (api-gateway) | 5.x |
-| Django (các service) | 6.x |
-| djangorestframework | latest trong requirements.txt |
-| requests | dùng để gọi inter-service |
-| psycopg2-binary | PostgreSQL adapter |
-| Tailwind CSS | `@tailwindcss/browser@4` (CDN, không build) |
-| transliteration | `2.6.1` (jsDelivr CDN) — chuyển Unicode → ASCII |
+### Không dùng cross-DB ForeignKey
+```python
+# ❌ WRONG
+class CartItem(models.Model):
+    book = ForeignKey('book_service.Book')
+
+# ✅ RIGHT
+class CartItem(models.Model):
+    book_id = IntegerField()    # integer ID reference
+```
+
+### Snapshot pattern (orders)
+Khi tạo Order, snapshot thông tin sách tại thời điểm mua. Giá thay đổi sau không ảnh hưởng đơn cũ.
+
+### Error handling giữa services
+```python
+# Mọi inter-service call có timeout + fallback
+try:
+    r = requests.get(f"{SERVICE_URL}/...", timeout=5)
+    r.raise_for_status()
+except requests.Timeout:
+    ...  # fallback
+except requests.ConnectionError:
+    ...  # service unavailable
+```
+
+Hoặc dùng helper `_safe_service_call(method, url, **kwargs)` trong api-gateway.
+
+---
+
+## 11. Stack & Dependencies
+
+| Component | Version |
+|-----------|---------|
+| Python | 3.14-slim (Docker) |
+| Django | 6.0.3 |
+| Django REST Framework | 3.16.1 |
+| requests | 2.32.5 |
+| psycopg | 3.3.3 (binary) |
 | PostgreSQL | 18-alpine |
-| pgAdmin | 4 v9 (port 8080, email: minhnbnt@example.com, pass: 12345678) |
+| Container runtime | Podman (or Docker) |
+| Tailwind CSS | CDN (latest) |
+| pgAdmin | 9 |
+
+Tất cả backend services dùng chung `requirements.txt`:
+```
+Django==6.0.3
+djangorestframework==3.16.1
+requests==2.32.5
+psycopg[binary]==3.3.3
+```
 
 ---
 
-## 11. Thứ tự ưu tiên khi debug
+## 12. Các vấn đề đã biết & giải pháp
 
-1. **Container chạy không?** → `podman ps --format "{{.Names}} {{.Status}}"`
-2. **Log service lỗi?** → `podman logs bookstore_05-<service>-1`
-3. **DB có data không?** → `podman exec bookstore_05-postgres-1 psql -U postgres -d book_service_db -c "SELECT count(*) FROM app_book;"`
-4. **Schema đúng không?** → `psql ... -c "\d app_book"`
-5. **API trả về gì?** → `podman exec bookstore_05-api-gateway-1 python -c "import requests; print(requests.get('http://book-service:8000/books/').json()[:1])"`
-6. **Cover không hiện?** → Mở DevTools → Network → xem request đến `openlibrary.org`; Console → xem log `[BookNest]`; Application → SessionStorage → kiểm tra cache `bncover_v3:*`
+| # | Vấn đề | Giải pháp | Trạng thái |
+|---|--------|-----------|------------|
+| 1 | Stale sessionStorage cache cho book covers | Đổi prefix cache key thành `olcv2_` | ✅ Done |
+| 2 | `img.onload` assigned sau `src` → miss cached | Assign handlers trước, check `img.complete` | ✅ Done |
+| 3 | Vietnamese titles → Open Library search fail | Transliteration JS lib + `search_name` field | ✅ Done |
+| 4 | Postgres init scripts chạy trước migrate | Seed SQL trong `postgres/data/`, run thủ công | ✅ Done |
+| 5 | Duplicate `put()`/`delete()` in BookDetail | Removed duplicates | ✅ Done |
+| 6 | Admin hardcoded `ADMIN_EMAIL`/`ADMIN_PASSWORD` | Replaced with manager-service auth | ✅ Done |
+| 7 | Checkout logic trong api-gateway | Moved to order-service | ✅ Done |
+| 8 | Templates chưa tạo cho new features | Cần tạo: orders, profile, admin orders/staff/managers/catalog | ⏳ Pending |
+
+---
+
+## 13. Thứ tự ưu tiên khi debug
+
+1. `podman compose logs -f <service>` — xem lỗi migration hoặc startup
+2. Kiểm tra DB đã tạo: `podman exec ... psql -U postgres -l`
+3. Kiểm tra endpoint trực tiếp: `curl http://localhost:8001/books/`
+4. Kiểm tra inter-service call: logs trong api-gateway
+5. Kiểm tra session: Django admin hoặc print `request.session.items()`
+
+---
+
+## 14. Pending Templates (cần tạo)
+
+Các template sau được tham chiếu trong `views.py` nhưng chưa tồn tại:
+
+| Template | Route | Mô tả |
+|----------|-------|-------|
+| `orders.html.j2` | `/orders/` | Lịch sử đơn hàng customer |
+| `order_detail.html.j2` | `/orders/<id>/` | Chi tiết đơn + payment + shipment |
+| `order_track.html.j2` | `/orders/<id>/track/` | Tracking shipment |
+| `profile.html.j2` | `/profile/` | Profile + addresses |
+| `admin_orders.html.j2` | `/admin-panel/orders/` | Admin: danh sách đơn hàng |
+| `admin_order_detail.html.j2` | `/admin-panel/orders/<id>/` | Admin: chi tiết đơn |
+| `admin_staff.html.j2` | `/admin-panel/staff/` | Admin: quản lý nhân viên |
+| `admin_managers.html.j2` | `/admin-panel/managers/` | Admin: quản lý quản trị viên |
+| `admin_categories.html.j2` | `/admin-panel/categories/` | Admin: quản lý danh mục |
+| `admin_catalog_book.html.j2` | `/admin-panel/books/<id>/catalog/` | Admin: catalog metadata sách |
+
+Các template cũ vẫn hoạt động: `home.html.j2`, `books.html.j2`, `book_detail.html.j2`, `cart.html.j2`, `login.html.j2`, `register.html.j2`, `checkout_success.html.j2`, `admin_login.html.j2`, `admin_books.html.j2`, `admin_book_form.html.j2`.
+
+---
+
+*Tài liệu này được cập nhật tự động sau mỗi thay đổi lớn.*
+*Phiên bản: 2.0 | Cập nhật: Phase 0–6 scaffolding complete*
