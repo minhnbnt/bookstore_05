@@ -6,6 +6,7 @@
   <title>{% block title %}BookNest — Thiên Đường Sách{% endblock %}</title>
 
   <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+  <script src="https://cdn.jsdelivr.net/npm/transliteration@2.6.1/dist/browser/bundle.umd.min.js"></script>
 
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -389,6 +390,38 @@
             </svg>
             <span class="hidden sm:inline">Đăng ký</span>
           </a>
+
+          <!-- Admin login link (guest only) -->
+          <a href="{% url 'admin_login' %}"
+             class="flex items-center gap-1 px-2 py-1.5 rounded-lg text-xs font-semibold
+                    transition-colors duration-200 cursor-pointer"
+             style="color:#7C3AED; background: rgba(124,58,237,0.07); border: 1px solid rgba(124,58,237,0.18);"
+             title="Admin Panel">
+            <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                 stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <rect x="3" y="11" width="18" height="11" rx="2" ry="2"/>
+              <path d="M7 11V7a5 5 0 0 1 10 0v4"/>
+            </svg>
+            <span class="hidden sm:inline">Admin</span>
+          </a>
+        {% endif %}
+
+        {% if is_admin %}
+          <!-- Admin badge + quick link -->
+          <a href="{% url 'admin_books' %}"
+             class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold
+                    cursor-pointer transition-all duration-200"
+             style="background: linear-gradient(135deg,rgba(124,58,237,0.15),rgba(236,72,153,0.10));
+                    border: 1px solid rgba(124,58,237,0.30); color:#7C3AED;"
+             onmouseover="this.style.background='linear-gradient(135deg,rgba(124,58,237,0.22),rgba(236,72,153,0.16))'"
+             onmouseout="this.style.background='linear-gradient(135deg,rgba(124,58,237,0.15),rgba(236,72,153,0.10))'"
+             title="Quản trị hệ thống">
+            <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                 stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+            </svg>
+            <span class="hidden sm:inline">Admin</span>
+          </a>
         {% endif %}
       </div>
 
@@ -655,11 +688,37 @@
    * and sets src. Results are cached in sessionStorage for the tab lifetime.
    */
   (function () {
-    const CACHE_PREFIX = 'bncover:';
+    const CACHE_PREFIX = 'bncover_v3:';
     const OL_SEARCH    = 'https://openlibrary.org/search.json';
     const OL_COVER     = 'https://covers.openlibrary.org/b/id/{id}-M.jpg';
-    const PLACEHOLDER  = null; // no src = stay as fallback SVG
 
+    /* ── Chuyển Unicode → ASCII dùng thư viện transliteration (jsDelivr) ──
+       bundle.umd.min.js gán: var transliteration = (()=>{ ... })()
+       Trong browser (không strict ở top-level), var top-level = window property.
+       transliteration là object: { transliterate, slugify, transl }           */
+    function toAscii(str) {
+      if (!str) return '';
+      // Thử tất cả các cách có thể access hàm transliterate
+      var fn = null;
+      if (typeof transliteration !== 'undefined' && transliteration.transliterate) {
+        fn = transliteration.transliterate;          // var top-level → global
+      } else if (window.transliteration && window.transliteration.transliterate) {
+        fn = window.transliteration.transliterate;   // window property
+      }
+      if (fn) {
+        var result = fn(str);
+        return result;
+      }
+      // Fallback tối giản: NFD + bỏ combining marks + bỏ non-ASCII
+      console.warn('[BookNest] transliteration chưa load, dùng NFD fallback cho:', str);
+      return str
+        .normalize('NFD')
+        .replace(/[\u0300-\u036F]/g, '')
+        .replace(/[^\u0000-\u007E]/g, '')
+        .trim();
+    }
+
+    /* ── Cache helpers ── */
     function cacheGet(key) {
       try { return sessionStorage.getItem(CACHE_PREFIX + key); } catch { return null; }
     }
@@ -667,23 +726,50 @@
       try { sessionStorage.setItem(CACHE_PREFIX + key, val); } catch {}
     }
 
-    async function fetchCoverId(title, author) {
-      const cacheKey = (title + '|' + author).toLowerCase();
+    async function fetchCoverId(title, author, searchName) {
+      // Cache key dùng bản gốc (lowercase) để tránh duplicate
+      const cacheKey = (searchName || title + '|' + author).toLowerCase();
       const cached   = cacheGet(cacheKey);
       if (cached !== null) return cached === 'null' ? null : cached;
 
-      const params = new URLSearchParams({ limit: 1, fields: 'cover_i,title' });
-      if (title)  params.set('title',  title);
-      if (author) params.set('author', author);
+      var params;
+      if (searchName) {
+        // Dùng search_name từ DB — đã là ASCII, tách title/author không cần thiết,
+        // gửi toàn bộ chuỗi vào q (full-text) để tìm chính xác nhất
+        params = new URLSearchParams({
+          q:      searchName,
+          limit:  1,
+          fields: 'cover_i,cover_edition_key,title',
+        });
+      } else {
+        // Fallback: transliterate title/author sang ASCII
+        const titleAscii  = toAscii(title);
+        const authorAscii = toAscii(author);
+        params = new URLSearchParams({
+          limit:  1,
+          fields: 'cover_i,cover_edition_key,title',
+        });
+        if (titleAscii)  params.set('title',  titleAscii);
+        if (authorAscii) params.set('author', authorAscii);
+      }
 
       try {
         const res  = await fetch(OL_SEARCH + '?' + params.toString(), {
-          headers: { 'Accept': 'application/json' }
+          headers: {
+            'Accept':     'application/json',
+            'User-Agent': 'BookNest-App (dev@booknest.vn)',
+          },
         });
         if (!res.ok) throw new Error('HTTP ' + res.status);
         const data = await res.json();
         const doc  = (data.docs || [])[0];
-        const id   = doc && doc.cover_i ? String(doc.cover_i) : null;
+        // Ưu tiên cover_i, fallback sang cover_edition_key (OLID)
+        var id = null;
+        if (doc && doc.cover_i) {
+          id = 'id:' + String(doc.cover_i);
+        } else if (doc && doc.cover_edition_key) {
+          id = 'olid:' + String(doc.cover_edition_key);
+        }
         cacheSet(cacheKey, id === null ? 'null' : id);
         return id;
       } catch {
@@ -692,34 +778,65 @@
       }
     }
 
+    /* Xây URL cover từ id string dạng "id:12345" hoặc "olid:OL123M" */
+    function buildCoverUrl(id) {
+      if (!id) return null;
+      if (id.startsWith('id:')) {
+        return 'https://covers.openlibrary.org/b/id/' + id.slice(3) + '-L.jpg';
+      }
+      if (id.startsWith('olid:')) {
+        return 'https://covers.openlibrary.org/b/olid/' + id.slice(5) + '-L.jpg';
+      }
+      // Legacy format (cache cũ không có prefix)
+      return 'https://covers.openlibrary.org/b/id/' + id + '-L.jpg';
+    }
+
     async function resolveImg(img) {
-      const title  = img.dataset.coverTitle  || '';
-      const author = img.dataset.coverAuthor || '';
-      if (!title && !author) return;
+      const title      = img.dataset.coverTitle  || '';
+      const author     = img.dataset.coverAuthor || '';
+      const searchName = img.dataset.coverSearch || '';
+      if (!title && !author && !searchName) return;
 
-      const id = await fetchCoverId(title, author);
-      if (!id) return; // keep fallback SVG visible
+      const id = await fetchCoverId(title, author, searchName);
+      if (!id) return; // keep fallback visible
 
-      const url = OL_COVER.replace('{id}', id);
+      const url = buildCoverUrl(id);
+      if (!url) return;
+
+      // QUAN TRỌNG: gán onload/onerror TRƯỚC khi set src
+      // để tránh miss event khi ảnh đã cached trong browser
       img.style.opacity = '0';
-      img.src = url;
+
       img.onload = function () {
-        img.style.transition = 'opacity 400ms ease';
+        // Kiểm tra không phải placeholder 1×1
+        if (img.naturalWidth <= 1 || img.naturalHeight <= 1) {
+          img.style.display = 'none';
+          return;
+        }
+        img.style.transition = 'opacity 350ms ease';
         img.style.opacity    = '1';
-        // Hide sibling fallback SVG if present
-        const svgFallback = img.parentElement && img.parentElement.querySelector('.cover-fallback');
-        if (svgFallback) svgFallback.style.display = 'none';
+        // Ẩn fallback SVG/div nếu có
+        const fallback = img.parentElement && img.parentElement.querySelector('.cover-fallback');
+        if (fallback) fallback.style.display = 'none';
       };
+
       img.onerror = function () {
         img.style.display = 'none';
       };
+
+      img.src = url;
+
+      // Nếu ảnh đã cached, browser không fire onload lại — xử lý thủ công
+      if (img.complete && img.naturalWidth > 1) {
+        img.onload();
+      }
     }
 
-    // Run after DOM ready — stagger requests to avoid rate-limiting
+    // Chạy sau DOM ready — stagger 100ms/img để tránh rate-limit OL
     function init() {
       const imgs = Array.from(document.querySelectorAll('img[data-cover-title]'));
       imgs.forEach(function (img, i) {
-        setTimeout(function () { resolveImg(img); }, i * 80);
+        setTimeout(function () { resolveImg(img); }, i * 100);
       });
     }
 

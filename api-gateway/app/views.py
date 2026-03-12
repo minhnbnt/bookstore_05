@@ -70,6 +70,7 @@ def _base_ctx(request) -> dict:
         "customer_id": customer_id,
         "customer_name": customer_name,
         "cart_count": _cart_item_count(customer_id),
+        "is_admin": bool(request.session.get("is_admin")),
     }
 
 
@@ -571,6 +572,21 @@ def checkout(request):
     except Exception:
         pass  # Non-fatal — order info is already captured
 
+    # Giảm stock từng cuốn sách theo số lượng đã mua
+    for item in enriched:
+        book_id  = item.get("book_id")
+        quantity = item.get("quantity", 1)
+        if not book_id or quantity <= 0:
+            continue
+        try:
+            requests.patch(
+                f"{BOOK_SERVICE_URL}/books/{book_id}/",
+                json={"reduce_stock": quantity},
+                timeout=5,
+            )
+        except Exception:
+            pass  # Non-fatal — stock update failure không chặn checkout
+
     return render(request, "app/checkout_success.html.j2", {
         "items": enriched,
         "total": total,
@@ -578,3 +594,272 @@ def checkout(request):
         "customer_name": customer_name,
         **_base_ctx(request),
     })
+
+
+# ─────────────────────────────────────────────
+#  Admin Panel
+# ─────────────────────────────────────────────
+
+ADMIN_EMAIL    = "admin@booknest.vn"
+ADMIN_PASSWORD = "admin123"
+
+
+def _require_admin(request):
+    """Return True if admin session is active."""
+    return bool(request.session.get("is_admin"))
+
+
+def admin_login(request):
+    """GET: show login form. POST: validate credentials."""
+    if _require_admin(request):
+        return redirect("admin_books")
+
+    errors = {}
+    values = {}
+
+    if request.method == "POST":
+        email    = request.POST.get("email", "").strip()
+        password = request.POST.get("password", "")
+        values   = {"email": email}
+
+        if not email:
+            errors["email"] = "Vui lòng nhập email."
+        if not password:
+            errors["password"] = "Vui lòng nhập mật khẩu."
+
+        if not errors:
+            if email == ADMIN_EMAIL and password == ADMIN_PASSWORD:
+                request.session["is_admin"] = True
+                return redirect("admin_books")
+            else:
+                errors["general"] = "Email hoặc mật khẩu không đúng."
+
+    return render(request, "app/admin_login.html.j2", {
+        "errors": errors,
+        "values": values,
+        **_base_ctx(request),
+    })
+
+
+def admin_logout(request):
+    """Remove admin session and redirect to home."""
+    request.session.pop("is_admin", None)
+    return redirect("home")
+
+
+def admin_books(request):
+    """GET: list all books from book-service."""
+    if not _require_admin(request):
+        return redirect("admin_login")
+
+    books = []
+    error = None
+    try:
+        r = requests.get(f"{BOOK_SERVICE_URL}/books/", timeout=5)
+        if r.status_code == 200:
+            books = r.json()
+        else:
+            error = f"Không thể tải danh sách sách (HTTP {r.status_code})."
+    except Exception as e:
+        error = f"Lỗi kết nối book-service: {e}"
+
+    return render(request, "app/admin_books.html.j2", {
+        "books": books,
+        "error": error,
+        **_base_ctx(request),
+    })
+
+
+def admin_add_book(request):
+    """GET: show add form. POST: create book via book-service."""
+    if not _require_admin(request):
+        return redirect("admin_login")
+
+    errors = {}
+    values = {}
+
+    if request.method == "POST":
+        title       = request.POST.get("title", "").strip()
+        author      = request.POST.get("author", "").strip()
+        price_raw   = request.POST.get("price", "").strip()
+        stock_raw   = request.POST.get("stock", "").strip()
+        search_name = request.POST.get("search_name", "").strip()
+
+        values = {
+            "title": title,
+            "author": author,
+            "price": price_raw,
+            "stock": stock_raw,
+            "search_name": search_name,
+        }
+
+        if not title:
+            errors["title"] = "Tên sách không được để trống."
+        if not author:
+            errors["author"] = "Tác giả không được để trống."
+
+        try:
+            price = float(price_raw)
+            if price <= 0:
+                errors["price"] = "Giá phải lớn hơn 0."
+        except (ValueError, TypeError):
+            errors["price"] = "Giá phải là số hợp lệ."
+            price = None
+
+        try:
+            stock = int(stock_raw)
+            if stock < 0:
+                errors["stock"] = "Tồn kho không được âm."
+        except (ValueError, TypeError):
+            errors["stock"] = "Tồn kho phải là số nguyên."
+            stock = None
+
+        if not errors:
+            payload = {
+                "title": title,
+                "author": author,
+                "price": price,
+                "stock": stock,
+                "search_name": search_name,
+            }
+            try:
+                r = requests.post(
+                    f"{BOOK_SERVICE_URL}/books/",
+                    json=payload,
+                    timeout=5,
+                )
+                if r.status_code == 201:
+                    messages.success(request, f'Đã thêm sách "{title}" thành công.')
+                    return redirect("admin_books")
+                else:
+                    err_data = r.json()
+                    errors["general"] = f"Lỗi từ book-service: {err_data}"
+            except Exception as e:
+                errors["general"] = f"Lỗi kết nối: {e}"
+
+    return render(request, "app/admin_book_form.html.j2", {
+        "is_edit": False,
+        "errors": errors,
+        "values": values,
+        **_base_ctx(request),
+    })
+
+
+def admin_edit_book(request, book_id):
+    """GET: show edit form prefilled. POST: update book via PUT."""
+    if not _require_admin(request):
+        return redirect("admin_login")
+
+    errors = {}
+    values = {}
+
+    # Fetch current book data
+    book = None
+    try:
+        r = requests.get(f"{BOOK_SERVICE_URL}/books/{book_id}/", timeout=5)
+        if r.status_code == 200:
+            book = r.json()
+        else:
+            messages.error(request, "Không tìm thấy sách.")
+            return redirect("admin_books")
+    except Exception as e:
+        messages.error(request, f"Lỗi kết nối: {e}")
+        return redirect("admin_books")
+
+    if request.method == "GET":
+        values = {
+            "title":       book.get("title", ""),
+            "author":      book.get("author", ""),
+            "price":       book.get("price", ""),
+            "stock":       book.get("stock", ""),
+            "search_name": book.get("search_name", ""),
+        }
+
+    elif request.method == "POST":
+        title       = request.POST.get("title", "").strip()
+        author      = request.POST.get("author", "").strip()
+        price_raw   = request.POST.get("price", "").strip()
+        stock_raw   = request.POST.get("stock", "").strip()
+        search_name = request.POST.get("search_name", "").strip()
+
+        values = {
+            "title": title,
+            "author": author,
+            "price": price_raw,
+            "stock": stock_raw,
+            "search_name": search_name,
+        }
+
+        if not title:
+            errors["title"] = "Tên sách không được để trống."
+        if not author:
+            errors["author"] = "Tác giả không được để trống."
+
+        try:
+            price = float(price_raw)
+            if price <= 0:
+                errors["price"] = "Giá phải lớn hơn 0."
+        except (ValueError, TypeError):
+            errors["price"] = "Giá phải là số hợp lệ."
+            price = None
+
+        try:
+            stock = int(stock_raw)
+            if stock < 0:
+                errors["stock"] = "Tồn kho không được âm."
+        except (ValueError, TypeError):
+            errors["stock"] = "Tồn kho phải là số nguyên."
+            stock = None
+
+        if not errors:
+            payload = {
+                "title": title,
+                "author": author,
+                "price": price,
+                "stock": stock,
+                "search_name": search_name,
+            }
+            try:
+                r = requests.put(
+                    f"{BOOK_SERVICE_URL}/books/{book_id}/",
+                    json=payload,
+                    timeout=5,
+                )
+                if r.status_code == 200:
+                    messages.success(request, f'Đã cập nhật sách "{title}" thành công.')
+                    return redirect("admin_books")
+                else:
+                    err_data = r.json()
+                    errors["general"] = f"Lỗi từ book-service: {err_data}"
+            except Exception as e:
+                errors["general"] = f"Lỗi kết nối: {e}"
+
+    return render(request, "app/admin_book_form.html.j2", {
+        "is_edit": True,
+        "book_id": book_id,
+        "book": book,
+        "errors": errors,
+        "values": values,
+        **_base_ctx(request),
+    })
+
+
+@require_POST
+def admin_delete_book(request, book_id):
+    """POST only: delete a book via book-service."""
+    if not _require_admin(request):
+        return redirect("admin_login")
+
+    try:
+        r = requests.delete(
+            f"{BOOK_SERVICE_URL}/books/{book_id}/",
+            timeout=5,
+        )
+        if r.status_code == 204:
+            messages.success(request, "Đã xóa sách thành công.")
+        else:
+            messages.error(request, f"Không thể xóa sách (HTTP {r.status_code}).")
+    except Exception as e:
+        messages.error(request, f"Lỗi kết nối: {e}")
+
+    return redirect("admin_books")

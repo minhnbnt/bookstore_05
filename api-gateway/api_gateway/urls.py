@@ -26,4 +26,12 @@ urlpatterns = [
 
     # Checkout
     path('checkout/', views.checkout, name='checkout'),
+
+    # Admin panel
+    path('admin-panel/login/',                          views.admin_login,        name='admin_login'),
+    path('admin-panel/logout/',                         views.admin_logout,       name='admin_logout'),
+    path('admin-panel/books/',                          views.admin_books,        name='admin_books'),
+    path('admin-panel/books/add/',                      views.admin_add_book,     name='admin_add_book'),
+    path('admin-panel/books/<int:book_id>/edit/',       views.admin_edit_book,    name='admin_edit_book'),
+    path('admin-panel/books/<int:book_id>/delete/',     views.admin_delete_book,  name='admin_delete_book'),
 ]

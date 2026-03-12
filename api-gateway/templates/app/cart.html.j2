@@ -183,7 +183,7 @@
               <div class="flex items-center gap-2" role="group" aria-label="Số lượng {{ item.book.title }}">
                 <button type="button" class="qty-btn"
                         aria-label="Giảm số lượng"
-                        onclick="updateQty({{ item.id }}, {{ item.quantity }} - 1, '{{ csrf_token }}')">−</button>
+                        onclick="updateQty({{ item.id }}, parseInt(document.getElementById('qty-{{ item.id }}').textContent) - 1, '{{ csrf_token }}')">−</button>
 
                 <span id="qty-{{ item.id }}"
                       class="font-heading font-bold text-[#1E1B4B] text-base w-8 text-center"
@@ -191,7 +191,7 @@
 
                 <button type="button" class="qty-btn"
                         aria-label="Tăng số lượng"
-                        onclick="updateQty({{ item.id }}, {{ item.quantity }} + 1, '{{ csrf_token }}')">+</button>
+                        onclick="updateQty({{ item.id }}, parseInt(document.getElementById('qty-{{ item.id }}').textContent) + 1, '{{ csrf_token }}')">+</button>
               </div>
 
               <!-- Subtotal -->

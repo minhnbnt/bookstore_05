@@ -309,6 +309,7 @@
           <img
             data-cover-title="{{ book.title }}"
             data-cover-author="{{ book.author }}"
+            {% if book.search_name %}data-cover-search="{{ book.search_name }}"{% endif %}
             alt="Bìa sách {{ book.title }}"
             class="absolute inset-0 w-full h-full object-cover object-center"
             style="opacity: 0;"

@@ -1,0 +1,455 @@
+{% extends "app/base.html.j2" %}
+
+{% block title %}{% if is_edit %}Sửa sách{% else %}Thêm sách mới{% endif %} — Admin BookNest{% endblock %}
+
+{% block content %}
+<section class="px-4 sm:px-6 pt-10 pb-20">
+  <div class="max-w-2xl mx-auto">
+
+    <!-- ── Header panel ── -->
+    <div class="glass rounded-3xl px-8 py-8 mb-6 relative overflow-hidden">
+      <!-- Decorative blobs -->
+      <div class="absolute -top-14 -right-14 w-48 h-48 rounded-full pointer-events-none opacity-20"
+           style="background: radial-gradient(circle,#A78BFA,transparent 70%);"></div>
+      <div class="absolute -bottom-10 -left-10 w-40 h-40 rounded-full pointer-events-none opacity-15"
+           style="background: radial-gradient(circle,#F9A8D4,transparent 70%);"></div>
+
+      <div class="relative">
+        <!-- Badge -->
+        <div class="flex items-center gap-2 mb-3">
+          <span class="badge badge-purple" style="font-size:0.75rem; padding: 0.3rem 0.9rem;">Admin Panel</span>
+          {% if is_edit %}
+          <span class="badge badge-cyan" style="font-size:0.75rem; padding: 0.3rem 0.9rem;">Chỉnh sửa</span>
+          {% else %}
+          <span class="badge badge-green" style="font-size:0.75rem; padding: 0.3rem 0.9rem;">Thêm mới</span>
+          {% endif %}
+        </div>
+
+        <!-- Title + back link -->
+        <div class="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3">
+          <div>
+            <h1 class="font-heading font-extrabold text-3xl gradient-text leading-tight">
+              {% if is_edit %}Sửa thông tin sách{% else %}Thêm sách mới{% endif %}
+            </h1>
+            {% if is_edit and book %}
+            <p class="text-[#6B7280] mt-1 text-sm truncate max-w-sm">{{ book.title }}</p>
+            {% else %}
+            <p class="text-[#6B7280] mt-1 text-sm">Điền đầy đủ thông tin bên dưới để thêm sách vào hệ thống.</p>
+            {% endif %}
+          </div>
+
+          <a href="{% url 'admin_books' %}"
+             class="cursor-pointer flex-shrink-0 flex items-center gap-1.5 text-sm text-[#6B7280]
+                    hover:text-[#7C3AED] transition-colors duration-200 mt-1">
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                 stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <line x1="19" y1="12" x2="5" y2="12"/>
+              <polyline points="12 19 5 12 12 5"/>
+            </svg>
+            Quay lại danh sách
+          </a>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── Form card ── -->
+    <div class="glass-card rounded-2xl p-8">
+
+      <!-- General error -->
+      {% if errors.general %}
+      <div class="mb-6 flex items-center gap-3 px-4 py-3 rounded-xl"
+           style="background: rgba(239,68,68,0.08); border: 1px solid rgba(239,68,68,0.20);">
+        <svg class="w-4 h-4 flex-shrink-0" style="color:#EF4444" viewBox="0 0 24 24" fill="none"
+             stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"
+             aria-hidden="true">
+          <circle cx="12" cy="12" r="10"/>
+          <line x1="12" y1="8" x2="12" y2="12"/>
+          <line x1="12" y1="16" x2="12.01" y2="16"/>
+        </svg>
+        <span class="text-sm text-red-600 font-medium">{{ errors.general }}</span>
+      </div>
+      {% endif %}
+
+      <form method="POST"
+            action="{% if is_edit %}{% url 'admin_edit_book' book_id %}{% else %}{% url 'admin_add_book' %}{% endif %}"
+            novalidate
+            id="book-form"
+            class="flex flex-col gap-6">
+        {% csrf_token %}
+
+        <!-- ── Tên sách ── -->
+        <div>
+          <label for="title" class="block text-sm font-semibold text-[#1E1B4B] mb-1.5">
+            Tên sách
+            <span style="color:#DC2626;" aria-hidden="true"> *</span>
+          </label>
+          <div class="relative">
+            <span class="absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none">
+              <svg class="w-4 h-4 text-[#9CA3AF]" viewBox="0 0 24 24" fill="none"
+                   stroke="currentColor" stroke-width="2" stroke-linecap="round"
+                   stroke-linejoin="round" aria-hidden="true">
+                <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/>
+                <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/>
+              </svg>
+            </span>
+            <input
+              id="title"
+              name="title"
+              type="text"
+              value="{{ values.title|default:'' }}"
+              placeholder="Ví dụ: Nhà Giả Kim"
+              maxlength="255"
+              class="w-full pl-10 pr-4 py-2.5 rounded-xl text-sm text-[#1E1B4B] transition-all duration-200 outline-none"
+              style="background: rgba(255,255,255,0.70);
+                     border: 1.5px solid {% if errors.title %}rgba(239,68,68,0.50){% else %}rgba(167,139,250,0.30){% endif %};
+                     backdrop-filter: blur(8px);"
+              onfocus="this.style.borderColor='rgba(124,58,237,0.55)'; this.style.boxShadow='0 0 0 3px rgba(124,58,237,0.10)'"
+              onblur="validateField(this, 'title')"
+              required
+            />
+          </div>
+          <p id="err-title" class="mt-1.5 text-xs text-red-500 flex items-center gap-1 {% if not errors.title %}hidden{% endif %}">
+            <svg class="w-3 h-3 flex-shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                 stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="12" cy="12" r="10"/>
+              <line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/>
+            </svg>
+            <span>{{ errors.title|default:"Tên sách không được để trống." }}</span>
+          </p>
+        </div>
+
+        <!-- ── Tác giả ── -->
+        <div>
+          <label for="author" class="block text-sm font-semibold text-[#1E1B4B] mb-1.5">
+            Tác giả
+            <span style="color:#DC2626;" aria-hidden="true"> *</span>
+          </label>
+          <div class="relative">
+            <span class="absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none">
+              <svg class="w-4 h-4 text-[#9CA3AF]" viewBox="0 0 24 24" fill="none"
+                   stroke="currentColor" stroke-width="2" stroke-linecap="round"
+                   stroke-linejoin="round" aria-hidden="true">
+                <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/>
+                <circle cx="12" cy="7" r="4"/>
+              </svg>
+            </span>
+            <input
+              id="author"
+              name="author"
+              type="text"
+              value="{{ values.author|default:'' }}"
+              placeholder="Ví dụ: Paulo Coelho"
+              maxlength="255"
+              class="w-full pl-10 pr-4 py-2.5 rounded-xl text-sm text-[#1E1B4B] transition-all duration-200 outline-none"
+              style="background: rgba(255,255,255,0.70);
+                     border: 1.5px solid {% if errors.author %}rgba(239,68,68,0.50){% else %}rgba(167,139,250,0.30){% endif %};
+                     backdrop-filter: blur(8px);"
+              onfocus="this.style.borderColor='rgba(124,58,237,0.55)'; this.style.boxShadow='0 0 0 3px rgba(124,58,237,0.10)'"
+              onblur="validateField(this, 'author')"
+              required
+            />
+          </div>
+          <p id="err-author" class="mt-1.5 text-xs text-red-500 flex items-center gap-1 {% if not errors.author %}hidden{% endif %}">
+            <svg class="w-3 h-3 flex-shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                 stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="12" cy="12" r="10"/>
+              <line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/>
+            </svg>
+            <span>{{ errors.author|default:"Tác giả không được để trống." }}</span>
+          </p>
+        </div>
+
+        <!-- ── Giá + Tồn kho (2 cột) ── -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-5">
+
+          <!-- Giá -->
+          <div>
+            <label for="price" class="block text-sm font-semibold text-[#1E1B4B] mb-1.5">
+              Giá (VNĐ)
+              <span style="color:#DC2626;" aria-hidden="true"> *</span>
+            </label>
+            <div class="relative">
+              <span class="absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none">
+                <svg class="w-4 h-4 text-[#9CA3AF]" viewBox="0 0 24 24" fill="none"
+                     stroke="currentColor" stroke-width="2" stroke-linecap="round"
+                     stroke-linejoin="round" aria-hidden="true">
+                  <line x1="12" y1="1" x2="12" y2="23"/>
+                  <path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/>
+                </svg>
+              </span>
+              <input
+                id="price"
+                name="price"
+                type="number"
+                min="1"
+                step="1000"
+                value="{{ values.price|default:'' }}"
+                placeholder="Ví dụ: 89000"
+                class="w-full pl-10 pr-4 py-2.5 rounded-xl text-sm text-[#1E1B4B] transition-all duration-200 outline-none"
+                style="background: rgba(255,255,255,0.70);
+                       border: 1.5px solid {% if errors.price %}rgba(239,68,68,0.50){% else %}rgba(167,139,250,0.30){% endif %};
+                       backdrop-filter: blur(8px);"
+                onfocus="this.style.borderColor='rgba(124,58,237,0.55)'; this.style.boxShadow='0 0 0 3px rgba(124,58,237,0.10)'"
+                onblur="validatePrice(this)"
+                required
+              />
+            </div>
+            <p id="err-price" class="mt-1.5 text-xs text-red-500 flex items-center gap-1 {% if not errors.price %}hidden{% endif %}">
+              <svg class="w-3 h-3 flex-shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                   stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <circle cx="12" cy="12" r="10"/>
+                <line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/>
+              </svg>
+              <span>{{ errors.price|default:"Giá phải là số dương." }}</span>
+            </p>
+          </div>
+
+          <!-- Tồn kho -->
+          <div>
+            <label for="stock" class="block text-sm font-semibold text-[#1E1B4B] mb-1.5">
+              Tồn kho
+              <span style="color:#DC2626;" aria-hidden="true"> *</span>
+            </label>
+            <div class="relative">
+              <span class="absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none">
+                <svg class="w-4 h-4 text-[#9CA3AF]" viewBox="0 0 24 24" fill="none"
+                     stroke="currentColor" stroke-width="2" stroke-linecap="round"
+                     stroke-linejoin="round" aria-hidden="true">
+                  <path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/>
+                </svg>
+              </span>
+              <input
+                id="stock"
+                name="stock"
+                type="number"
+                min="0"
+                step="1"
+                value="{{ values.stock|default:'' }}"
+                placeholder="Ví dụ: 100"
+                class="w-full pl-10 pr-4 py-2.5 rounded-xl text-sm text-[#1E1B4B] transition-all duration-200 outline-none"
+                style="background: rgba(255,255,255,0.70);
+                       border: 1.5px solid {% if errors.stock %}rgba(239,68,68,0.50){% else %}rgba(167,139,250,0.30){% endif %};
+                       backdrop-filter: blur(8px);"
+                onfocus="this.style.borderColor='rgba(124,58,237,0.55)'; this.style.boxShadow='0 0 0 3px rgba(124,58,237,0.10)'"
+                onblur="validateStock(this)"
+                required
+              />
+            </div>
+            <p id="err-stock" class="mt-1.5 text-xs text-red-500 flex items-center gap-1 {% if not errors.stock %}hidden{% endif %}">
+              <svg class="w-3 h-3 flex-shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                   stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <circle cx="12" cy="12" r="10"/>
+                <line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/>
+              </svg>
+              <span>{{ errors.stock|default:"Tồn kho phải là số nguyên không âm." }}</span>
+            </p>
+          </div>
+        </div>
+
+        <!-- ── Tên tìm kiếm (search_name) ── -->
+        <div>
+          <label for="search_name" class="block text-sm font-semibold text-[#1E1B4B] mb-1.5">
+            Tên tìm kiếm bìa sách
+            <span class="badge badge-cyan ml-1.5" style="font-size:0.65rem; padding:0.15rem 0.55rem; vertical-align:middle;">Tùy chọn</span>
+          </label>
+          <div class="relative">
+            <span class="absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none">
+              <svg class="w-4 h-4 text-[#9CA3AF]" viewBox="0 0 24 24" fill="none"
+                   stroke="currentColor" stroke-width="2" stroke-linecap="round"
+                   stroke-linejoin="round" aria-hidden="true">
+                <circle cx="11" cy="11" r="8"/>
+                <line x1="21" y1="21" x2="16.65" y2="16.65"/>
+              </svg>
+            </span>
+            <input
+              id="search_name"
+              name="search_name"
+              type="text"
+              value="{{ values.search_name|default:'' }}"
+              placeholder="Ví dụ: The Alchemist Paulo Coelho"
+              maxlength="255"
+              class="w-full pl-10 pr-4 py-2.5 rounded-xl text-sm text-[#1E1B4B] transition-all duration-200 outline-none"
+              style="background: rgba(255,255,255,0.70);
+                     border: 1.5px solid rgba(167,139,250,0.30);
+                     backdrop-filter: blur(8px);"
+              onfocus="this.style.borderColor='rgba(124,58,237,0.55)'; this.style.boxShadow='0 0 0 3px rgba(124,58,237,0.10)'"
+              onblur="this.style.borderColor='rgba(167,139,250,0.30)'; this.style.boxShadow='none'"
+            />
+          </div>
+          <!-- Helper text -->
+          <div class="mt-2 flex items-start gap-2 px-3 py-2 rounded-lg"
+               style="background: rgba(6,182,212,0.06); border: 1px solid rgba(6,182,212,0.18);">
+            <svg class="w-3.5 h-3.5 flex-shrink-0 mt-0.5" style="color:#0E7490" viewBox="0 0 24 24"
+                 fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
+                 stroke-linejoin="round" aria-hidden="true">
+              <circle cx="12" cy="12" r="10"/>
+              <line x1="12" y1="8" x2="12" y2="8"/><line x1="12" y1="12" x2="12" y2="16"/>
+            </svg>
+            <p class="text-xs" style="color:#0E7490; line-height:1.5;">
+              Tên tiếng Anh/ASCII để tìm bìa sách trên Open Library.
+              Ví dụ: <span class="font-mono font-semibold">The Alchemist Paulo Coelho</span>
+              hoặc <span class="font-mono font-semibold">Doraemon Fujiko</span>.
+              Nếu để trống, hệ thống tự chuyển từ tên tiếng Việt.
+            </p>
+          </div>
+        </div>
+
+        <!-- ── Divider ── -->
+        <div class="divider-gradient"></div>
+
+        <!-- ── Action buttons ── -->
+        <div class="flex flex-col sm:flex-row items-center justify-end gap-3">
+          <a href="{% url 'admin_books' %}"
+             class="btn-ghost cursor-pointer w-full sm:w-auto justify-center">
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                 stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <line x1="18" y1="6" x2="6" y2="18"/>
+              <line x1="6" y1="6" x2="18" y2="18"/>
+            </svg>
+            Hủy
+          </a>
+          <button type="submit" class="btn-primary cursor-pointer w-full sm:w-auto justify-center">
+            {% if is_edit %}
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                 stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/>
+              <polyline points="17 21 17 13 7 13 7 21"/>
+              <polyline points="7 3 7 8 15 8"/>
+            </svg>
+            Lưu thay đổi
+            {% else %}
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                 stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <line x1="12" y1="5" x2="12" y2="19"/>
+              <line x1="5" y1="12" x2="19" y2="12"/>
+            </svg>
+            Thêm sách
+            {% endif %}
+          </button>
+        </div>
+
+      </form>
+    </div>
+
+  </div>
+</section>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+  /* ── Client-side validation helpers ── */
+
+  function showErr(id, msg) {
+    var el = document.getElementById('err-' + id);
+    if (!el) return;
+    el.classList.remove('hidden');
+    var span = el.querySelector('span');
+    if (span) span.textContent = msg;
+  }
+
+  function hideErr(id) {
+    var el = document.getElementById('err-' + id);
+    if (el) el.classList.add('hidden');
+  }
+
+  function setInputBorder(input, hasError) {
+    input.style.borderColor = hasError
+      ? 'rgba(239,68,68,0.50)'
+      : 'rgba(167,139,250,0.30)';
+    input.style.boxShadow = 'none';
+  }
+
+  function validateField(input, id) {
+    var val = input.value.trim();
+    if (!val) {
+      showErr(id, input.id === 'title' ? 'Tên sách không được để trống.' : 'Tác giả không được để trống.');
+      setInputBorder(input, true);
+    } else {
+      hideErr(id);
+      setInputBorder(input, false);
+    }
+  }
+
+  function validatePrice(input) {
+    var val = parseFloat(input.value);
+    if (!input.value.trim() || isNaN(val)) {
+      showErr('price', 'Giá phải là số hợp lệ.');
+      setInputBorder(input, true);
+    } else if (val <= 0) {
+      showErr('price', 'Giá phải lớn hơn 0.');
+      setInputBorder(input, true);
+    } else {
+      hideErr('price');
+      setInputBorder(input, false);
+    }
+  }
+
+  function validateStock(input) {
+    var raw = input.value.trim();
+    var val = parseInt(raw, 10);
+    if (raw === '' || isNaN(val)) {
+      showErr('stock', 'Tồn kho phải là số nguyên.');
+      setInputBorder(input, true);
+    } else if (val < 0) {
+      showErr('stock', 'Tồn kho không được âm.');
+      setInputBorder(input, true);
+    } else {
+      hideErr('stock');
+      setInputBorder(input, false);
+    }
+  }
+
+  /* ── Form submit: validate all fields before sending ── */
+  document.getElementById('book-form').addEventListener('submit', function (e) {
+    var ok = true;
+
+    var titleInput = document.getElementById('title');
+    if (!titleInput.value.trim()) {
+      showErr('title', 'Tên sách không được để trống.');
+      setInputBorder(titleInput, true);
+      ok = false;
+    }
+
+    var authorInput = document.getElementById('author');
+    if (!authorInput.value.trim()) {
+      showErr('author', 'Tác giả không được để trống.');
+      setInputBorder(authorInput, true);
+      ok = false;
+    }
+
+    var priceInput = document.getElementById('price');
+    var priceVal   = parseFloat(priceInput.value);
+    if (!priceInput.value.trim() || isNaN(priceVal)) {
+      showErr('price', 'Giá phải là số hợp lệ.');
+      setInputBorder(priceInput, true);
+      ok = false;
+    } else if (priceVal <= 0) {
+      showErr('price', 'Giá phải lớn hơn 0.');
+      setInputBorder(priceInput, true);
+      ok = false;
+    }
+
+    var stockInput = document.getElementById('stock');
+    var stockRaw   = stockInput.value.trim();
+    var stockVal   = parseInt(stockRaw, 10);
+    if (stockRaw === '' || isNaN(stockVal)) {
+      showErr('stock', 'Tồn kho phải là số nguyên.');
+      setInputBorder(stockInput, true);
+      ok = false;
+    } else if (stockVal < 0) {
+      showErr('stock', 'Tồn kho không được âm.');
+      setInputBorder(stockInput, true);
+      ok = false;
+    }
+
+    if (!ok) {
+      e.preventDefault();
+      /* Scroll to first error */
+      var firstErr = document.querySelector('[id^="err-"]:not(.hidden)');
+      if (firstErr) {
+        firstErr.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      }
+    }
+  });
+</script>
+{% endblock %}
