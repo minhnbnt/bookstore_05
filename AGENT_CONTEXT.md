@@ -70,7 +70,7 @@ clothes-service (:8012)
 
 ```
 bookstore_05/
-├── docker-compose.yml           # 13 services + postgres + pgadmin
+├── compose.yml                  # 13 services + postgres + pgadmin
 ├── MIGRATION_PLAN.md            # Kế hoạch mở rộng microservices
 ├── AGENT_CONTEXT.md             # Tài liệu này
 ├── .gitignore
@@ -253,6 +253,9 @@ podman compose restart api-gateway
 
 # Xem trạng thái
 podman compose ps
+
+# Kiểm tra file compose hợp lệ
+podman compose -f compose.yml config --quiet
 ```
 
 ### Reset hoàn toàn (xóa data)
@@ -1108,6 +1111,16 @@ Hoặc dùng helper `_safe_service_call(method, url, **kwargs)` trong api-gatewa
 | Tailwind CSS | CDN (latest) |
 | pgAdmin | 9 |
 
+### Compose healthcheck
+- `postgres` dùng: `pg_isready -U postgres`
+- 13 Django services dùng healthcheck HTTP nội bộ qua `requests`:
+  - `python -c "import requests; requests.get('http://127.0.0.1:8000/admin/login/', timeout=2).raise_for_status()"`
+- `depends_on` giữa các service chính đã chuyển sang `condition: service_healthy` để giảm race condition lúc startup
+
+### Dockerfile
+- Tất cả service Dockerfile đã bỏ bước cài `curl`
+- Lý do: healthcheck không còn phụ thuộc `curl`, dùng `requests` có sẵn trong dependencies của dự án
+
 Tất cả backend services dùng chung `requirements.txt`:
 ```
 Django==6.0.3
@@ -1130,6 +1143,8 @@ psycopg[binary]==3.3.3
 | 6 | Admin hardcoded `ADMIN_EMAIL`/`ADMIN_PASSWORD` | Replaced with manager-service auth | ✅ Done |
 | 7 | Checkout logic trong api-gateway | Moved to order-service | ✅ Done |
 | 8 | Templates chưa tạo cho new features | Cần tạo: orders, profile, admin orders/staff/managers/catalog | ⏳ Pending |
+| 9 | CI báo migration drift ở recommender-ai-service (auto rename index) | Pin explicit index names trong model để khớp migration hiện có | ✅ Done |
+| 10 | CI báo migration drift ở clothes-service (`StockLog.delta`) | Đồng bộ `help_text` giữa model và migration | ✅ Done |
 
 ---
 
@@ -1137,7 +1152,7 @@ psycopg[binary]==3.3.3
 
 1. `podman compose logs -f <service>` — xem lỗi migration hoặc startup
 2. Kiểm tra DB đã tạo: `podman exec ... psql -U postgres -l`
-3. Kiểm tra endpoint trực tiếp: `curl http://localhost:8001/books/`
+3. Kiểm tra endpoint trực tiếp: `python -c "import requests; print(requests.get('http://localhost:8001/books/', timeout=5).status_code)"`
 4. Kiểm tra inter-service call: logs trong api-gateway
 5. Kiểm tra session: Django admin hoặc print `request.session.items()`
 
@@ -1167,4 +1182,4 @@ Các template clothes mới đã tạo: `clothes.html.j2`, `clothing_detail.html
 ---
 
 *Tài liệu này được cập nhật tự động sau mỗi thay đổi lớn.*
-*Phiên bản: 2.1 | Cập nhật: Phase 7 - clothes-service added*
+*Phiên bản: 2.2 | Cập nhật: CI + healthcheck + migration consistency fixes*
