@@ -1,0 +1,77 @@
+name: CI Tests
+
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+    branches: [main, develop]
+
+jobs:
+  test-services:
+    runs-on: ubuntu-latest
+    
+    services:
+      postgres:
+        image: postgres:18-alpine
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+        options: >-
+          --health-cmd "pg_isready"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+        ports:
+          - 5432:5432
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build all services
+        run: docker compose build
+
+      - name: Start all services
+        run: docker compose up -d
+
+      - name: Wait for services
+        run: sleep 30
+
+      - name: Run book-service tests
+        run: docker exec bookstore_05-book-service-1 python manage.py test app.tests
+
+      - name: Run catalog-service tests
+        run: docker exec bookstore_05-catalog-service-1 python manage.py test app.tests
+
+      - name: Run clothes-service tests
+        run: docker exec bookstore_05-clothes-service-1 python manage.py test app.tests
+
+      - name: Run customer-service tests
+        run: docker exec bookstore_05-customer-service-1 python manage.py test app.tests
+
+      - name: Run cart-service tests
+        run: docker exec bookstore_05-cart-service-1 python manage.py test app.tests
+
+      - name: Run order-service tests
+        run: docker exec bookstore_05-order-service-1 python manage.py test app.tests
+
+      - name: Run pay-service tests
+        run: docker exec bookstore_05-pay-service-1 python manage.py test app.tests
+
+      - name: Run ship-service tests
+        run: docker exec bookstore_05-ship-service-1 python manage.py test app.tests
+
+      - name: Run staff-service tests
+        run: docker exec bookstore_05-staff-service-1 python manage.py test app.tests
+
+      - name: Run manager-service tests
+        run: docker exec bookstore_05-manager-service-1 python manage.py test app.tests
+
+      - name: Run comment-rate-service tests
+        run: docker exec bookstore_05-comment-rate-service-1 python manage.py test app.tests
+
+      - name: Run recommender-ai-service tests
+        run: docker exec bookstore_05-recommender-ai-service-1 python manage.py test app.tests
+
+      - name: Stop services
+        if: always()
+        run: docker compose down

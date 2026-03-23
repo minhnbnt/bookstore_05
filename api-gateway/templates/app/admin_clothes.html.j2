@@ -1,0 +1,129 @@
+{% extends "app/base.html.j2" %}
+
+{% block title %}Quản Lý Quần Áo — BookNest Admin{% endblock %}
+
+{% block content %}
+<div class="max-w-7xl mx-auto px-4 sm:px-6 py-8">
+  <div class="flex items-center justify-between mb-8">
+    <div>
+      <h1 class="text-2xl font-heading font-bold gradient-text">Quản Lý Quần Áo</h1>
+      <p class="text-sm text-[#6B7280] mt-1">Xem, thêm, sửa, xoá sản phẩm quần áo</p>
+    </div>
+    <a href="{% url 'admin_add_clothing' %}" class="btn-primary">
+      <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/>
+      </svg>
+      Thêm sản phẩm
+    </a>
+  </div>
+
+  <div class="divider-gradient mb-8"></div>
+
+  {% if error %}
+  <div class="glass rounded-xl p-4 mb-6 border border-red-200 bg-red-50">
+    <p class="text-red-600">{{ error }}</p>
+  </div>
+  {% endif %}
+
+  {% if clothes %}
+  <div class="glass rounded-2xl overflow-hidden">
+    <table class="w-full">
+      <thead>
+        <tr class="border-b border-purple-100">
+          <th class="px-4 py-3 text-left text-xs font-heading font-semibold text-[#6B7280] uppercase tracking-wider">Sản phẩm</th>
+          <th class="px-4 py-3 text-left text-xs font-heading font-semibold text-[#6B7280] uppercase tracking-wider">Danh mục</th>
+          <th class="px-4 py-3 text-left text-xs font-heading font-semibold text-[#6B7280] uppercase tracking-wider">Giá</th>
+          <th class="px-4 py-3 text-left text-xs font-heading font-semibold text-[#6B7280] uppercase tracking-wider">Tồn kho</th>
+          <th class="px-4 py-3 text-left text-xs font-heading font-semibold text-[#6B7280] uppercase tracking-wider">Trạng thái</th>
+          <th class="px-4 py-3 text-right text-xs font-heading font-semibold text-[#6B7280] uppercase tracking-wider">Thao tác</th>
+        </tr>
+      </thead>
+      <tbody class="divide-y divide-purple-50">
+        {% for item in clothes %}
+        <tr class="hover:bg-purple-50/50 transition-colors">
+          <td class="px-4 py-3">
+            <div class="flex items-center gap-3">
+              {% if item.image_url %}
+              <img src="{{ item.image_url }}" alt="{{ item.name }}"
+                   class="w-12 h-12 rounded-lg object-cover" />
+              {% else %}
+              <div class="w-12 h-12 rounded-lg bg-purple-100 flex items-center justify-center">
+                <svg class="w-6 h-6 text-purple-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+                  <path d="M20.38 3.46L16 2l-4 1-4-1L3.62 3.46a2 2 0 00-1.34 2.23l.58 3.47a1 1 0 00.99.84H6v10c0 1.1.9 2 2 2h8a2 2 0 002-2V10h2.15a1 1 0 00.99-.84l.58-3.47a2 2 0 00-1.34-2.23z"/>
+                </svg>
+              </div>
+              {% endif %}
+              <div>
+                <div class="font-semibold text-[#1E1B4B]">{{ item.name }}</div>
+                <div class="text-xs text-[#6B7280]">{{ item.material }}</div>
+              </div>
+            </div>
+          </td>
+          <td class="px-4 py-3 text-sm text-[#6B7280]">
+            {% if item.category_name %}{{ item.category_name }}{% else %}—{% endif %}
+          </td>
+          <td class="px-4 py-3 font-semibold text-purple-600">
+            {{ item.price|floatformat:0 }}₫
+          </td>
+          <td class="px-4 py-3 text-sm">
+            {% if item.total_stock > 0 %}
+            <span class="badge badge-green">{{ item.total_stock }}</span>
+            {% else %}
+            <span class="badge badge-red">0</span>
+            {% endif %}
+          </td>
+          <td class="px-4 py-3">
+            {% if item.is_available %}
+            <span class="badge badge-solid-green">Đang bán</span>
+            {% else %}
+            <span class="badge badge-solid-slate">Ngừng bán</span>
+            {% endif %}
+          </td>
+          <td class="px-4 py-3 text-right">
+            <div class="flex items-center justify-end gap-2">
+              <a href="{% url 'admin_edit_clothing' item.id %}"
+                 class="p-2 rounded-lg hover:bg-purple-100 transition-colors"
+                 title="Sửa">
+                <svg class="w-4 h-4 text-purple-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <path d="M11 4H4a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2v-7"/>
+                  <path d="M18.5 2.5a2.121 2.121 0 013 3L12 15l-4 1 1-4 9.5-9.5z"/>
+                </svg>
+              </a>
+              <form method="POST" action="{% url 'admin_delete_clothing' item.id %}"
+                    onsubmit="return confirm('Xóa sản phẩm này?')" class="inline">
+                {% csrf_token %}
+                <button type="submit"
+                        class="p-2 rounded-lg hover:bg-red-50 transition-colors"
+                        title="Xóa">
+                  <svg class="w-4 h-4 text-red-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <polyline points="3 6 5 6 21 6"/>
+                    <path d="M19 6v14a2 2 0 01-2 2H7a2 2 0 01-2-2V6m3 0V4a2 2 0 012-2h4a2 2 0 012 2v2"/>
+                    <line x1="10" y1="11" x2="10" y2="17"/>
+                    <line x1="14" y1="11" x2="14" y2="17"/>
+                  </svg>
+                </button>
+              </form>
+            </div>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <div class="glass rounded-2xl p-12 text-center">
+    <svg class="w-16 h-16 mx-auto text-purple-300 mb-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+      <path d="M20.38 3.46L16 2l-4 1-4-1L3.62 3.46a2 2 0 00-1.34 2.23l.58 3.47a1 1 0 00.99.84H6v10c0 1.1.9 2 2 2h8a2 2 0 002-2V10h2.15a1 1 0 00.99-.84l.58-3.47a2 2 0 00-1.34-2.23z"/>
+    </svg>
+    <h3 class="font-heading font-semibold text-xl text-[#1E1B4B] mb-2">Chưa có sản phẩm nào</h3>
+    <p class="text-[#6B7280] mb-6">Bắt đầu bằng cách thêm sản phẩm đầu tiên.</p>
+    <a href="{% url 'admin_add_clothing' %}" class="btn-primary inline-flex">
+      <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/>
+      </svg>
+      Thêm sản phẩm
+    </a>
+  </div>
+  {% endif %}
+</div>
+{% endblock %}

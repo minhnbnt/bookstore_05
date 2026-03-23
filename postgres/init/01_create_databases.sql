@@ -10,3 +10,4 @@ CREATE DATABASE ship_service_db;
 CREATE DATABASE pay_service_db;
 CREATE DATABASE comment_rate_service_db;
 CREATE DATABASE recommender_service_db;
+CREATE DATABASE clothes_service_db;

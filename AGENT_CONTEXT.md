@@ -6,7 +6,7 @@
 
 ## 1. Tổng quan kiến trúc
 
-BookNest là một ứng dụng bán sách theo kiến trúc **microservices** (12 services), chạy bằng **Podman Compose** (tương thích Docker Compose). Giao diện người dùng hoàn toàn server-side render bằng **Django Templates** với Tailwind CSS (browser CDN).
+BookNest là một ứng dụng bán sách và quần áo theo kiến trúc **microservices** (13 services), chạy bằng **Podman Compose** (tương thích Docker Compose). Giao diện người dùng hoàn toàn server-side render bằng **Django Templates** với Tailwind CSS (browser CDN).
 
 ```
 ┌─────────────────────────────────────────────────────────────────────────┐
@@ -38,10 +38,12 @@ comment-rate-service (:8010)
     ▼
 recommender-ai-service (:8011)
 
-         ┌───────────────────────────────────────┐
-         │        PostgreSQL :5432                │
-         │   (1 server, 12 databases)            │
-         └───────────────────────────────────────┘
+clothes-service (:8012)
+
+     ┌───────────────────────────────────────┐
+     │        PostgreSQL :5432                │
+     │   (1 server, 13 databases)            │
+     └───────────────────────────────────────┘
 ```
 
 ### Databases (PostgreSQL 18, user: `postgres`, password: `postgres`)
@@ -60,6 +62,7 @@ recommender-ai-service (:8011)
 | `manager_service_db`      | manager-service         |
 | `comment_rate_service_db` | comment-rate-service    |
 | `recommender_service_db`  | recommender-ai-service  |
+| `clothes_service_db`     | clothes-service        |
 
 ---
 
@@ -67,7 +70,7 @@ recommender-ai-service (:8011)
 
 ```
 bookstore_05/
-├── docker-compose.yml           # 12 services + postgres + pgadmin
+├── docker-compose.yml           # 13 services + postgres + pgadmin
 ├── MIGRATION_PLAN.md            # Kế hoạch mở rộng microservices
 ├── AGENT_CONTEXT.md             # Tài liệu này
 ├── .gitignore
@@ -210,6 +213,16 @@ bookstore_05/
 │       ├── event_urls.py        # /events/ routes
 │       └── migrations/
 │
+├── clothes-service/             # Quản lý quần áo (size, color, stock)
+│   ├── Dockerfile / requirements.txt / manage.py
+│   ├── clothes_service/settings.py
+│   └── app/
+│       ├── models.py            # ClothingCategory, ClothingItem, ClothingVariant, StockLog
+│       ├── serializers.py       # Full serializers
+│       ├── views.py             # CRUD + stock management
+│       ├── urls.py
+│       └── migrations/
+│
 ├── postgres/
 │   ├── init/
 │   │   └── 01_create_databases.sql    # CREATE DATABASE × 12
@@ -294,6 +307,7 @@ podman exec bookstore_05-book-service-1 python manage.py migrate
 | manager-service          | 8009      | 8000           | `manager-service`       |
 | comment-rate-service     | 8010      | 8000           | `comment-rate-service`  |
 | recommender-ai-service   | 8011      | 8000           | `recommender-ai-service`|
+| clothes-service           | 8012      | 8000           | `clothes-service`        |
 | PostgreSQL               | 5432      | 5432           | `postgres`              |
 | pgAdmin                  | 8080      | 80             | `pgadmin4`              |
 
@@ -792,7 +806,70 @@ class SimilarBooks(models.Model):
 
 ---
 
-### 5.12 api-gateway (port 8000)
+### 5.12 clothes-service (port 8012)
+
+**Trách nhiệm:** Quản lý sản phẩm quần áo với các biến thể (size, color, stock).
+
+**Models:**
+```python
+class ClothingCategory(models.Model):
+    name        = CharField(max_length=100, unique=True)
+    slug        = SlugField(unique=True)
+    description = TextField(blank=True)
+    parent      = ForeignKey('self', null=True, blank=True, on_delete=SET_NULL)
+
+class ClothingItem(models.Model):
+    name         = CharField(max_length=255)
+    category    = ForeignKey(ClothingCategory, on_delete=SET_NULL, null=True)
+    price       = DecimalField(max_digits=10, decimal_places=2)
+    material    = CharField(max_length=50)  # cotton, polyester, denim...
+    description = TextField(blank=True)
+    image_url   = URLField(max_length=500, blank=True)
+    search_name = CharField(max_length=255, blank=True)
+    is_available = BooleanField(default=True)
+
+class ClothingVariant(models.Model):
+    clothing_item = ForeignKey(ClothingItem, on_delete=CASCADE)
+    size         = CharField(max_length=10)  # S, M, L, XL...
+    color        = CharField(max_length=20)  # black, white, red...
+    stock        = IntegerField(default=0)
+    sku          = CharField(max_length=50, unique=True)
+    is_active    = BooleanField(default=True)
+    # unique_together: (clothing_item, size, color)
+
+class StockLog(models.Model):
+    variant       = ForeignKey(ClothingVariant, on_delete=CASCADE)
+    delta         = IntegerField()  # +N restock, -N order
+    reason        = CharField(max_length=50)  # order, restock, adjustment, return, damage
+    reference_id = IntegerField(null=True)
+    note          = TextField(blank=True)
+```
+
+**Endpoints:**
+| Method | URL | Mô tả |
+|--------|-----|-------|
+| GET    | `/clothes/` | Danh sách sản phẩm |
+| POST   | `/clothes/` | Tạo sản phẩm mới |
+| GET    | `/clothes/<id>/` | Chi tiết sản phẩm (kèm variants) |
+| PUT    | `/clothes/<id>/` | Cập nhật sản phẩm |
+| DELETE | `/clothes/<id>/` | Xóa sản phẩm |
+| PATCH  | `/clothes/<id>/availability/` | Toggle trạng thái |
+| GET/POST | `/clothes/<id>/variants/` | Quản lý variants |
+| GET/PUT/DELETE | `/clothes/<id>/variants/<vid>/` | Chi tiết variant |
+| GET    | `/clothes/variants/<vid>/` | Get variant by ID |
+| PATCH  | `/clothes/<id>/variants/<vid>/stock/reduce/` | Giảm stock |
+| POST   | `/clothes/<id>/variants/<vid>/stock/restock/` | Nhập hàng |
+| GET    | `/clothes/<id>/variants/<vid>/stock/logs/` | Lịch sử kho |
+| GET/POST | `/clothes/categories/` | Danh mục quần áo |
+
+**Cart/Order Integration:**
+- `CartItem` trong cart-service đã mở rộng với `product_type` ('book' hoặc 'clothing')
+- Khi `product_type='clothing'`, dùng `variant_id` thay vì `book_id`
+- Checkout tự động giảm stock của cả book và clothing variant
+
+---
+
+### 5.13 api-gateway (port 8000)
 
 **Trách nhiệm:** UI chính. Django Templates + Session auth. Không chứa business logic — chỉ điều phối HTTP calls.
 
@@ -809,6 +886,7 @@ STAFF_SERVICE_URL      = "http://staff-service:8000"
 MANAGER_SERVICE_URL    = "http://manager-service:8000"
 COMMENT_RATE_SERVICE_URL = "http://comment-rate-service:8000"
 RECOMMENDER_SERVICE_URL  = "http://recommender-ai-service:8000"
+CLOTHES_SERVICE_URL     = "http://clothes-service:8000"
 ```
 
 **Key routes:**
@@ -835,6 +913,11 @@ RECOMMENDER_SERVICE_URL  = "http://recommender-ai-service:8000"
 | `/admin-panel/staff/` | `admin_staff_list` | Quản lý nhân viên |
 | `/admin-panel/managers/` | `admin_manager_list` | Quản lý quản trị viên |
 | `/admin-panel/categories/` | `admin_categories` | Quản lý danh mục |
+| `/clothes/` | `clothing_list` | Danh sách quần áo |
+| `/clothes/<id>/` | `clothing_detail` | Chi tiết quần áo |
+| `/admin-panel/clothes/` | `admin_clothes` | Quản lý quần áo |
+| `/admin-panel/clothes/add/` | `admin_add_clothing` | Thêm quần áo |
+| `/admin-panel/clothes/<id>/edit/` | `admin_edit_clothing` | Sửa quần áo |
 
 ---
 
@@ -1079,7 +1162,9 @@ Các template sau được tham chiếu trong `views.py` nhưng chưa tồn tạ
 
 Các template cũ vẫn hoạt động: `home.html.j2`, `books.html.j2`, `book_detail.html.j2`, `cart.html.j2`, `login.html.j2`, `register.html.j2`, `checkout_success.html.j2`, `admin_login.html.j2`, `admin_books.html.j2`, `admin_book_form.html.j2`.
 
+Các template clothes mới đã tạo: `clothes.html.j2`, `clothing_detail.html.j2`, `admin_clothes.html.j2`, `admin_clothing_form.html.j2`.
+
 ---
 
 *Tài liệu này được cập nhật tự động sau mỗi thay đổi lớn.*
-*Phiên bản: 2.0 | Cập nhật: Phase 0–6 scaffolding complete*
+*Phiên bản: 2.1 | Cập nhật: Phase 7 - clothes-service added*

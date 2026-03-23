@@ -79,7 +79,17 @@ urlpatterns = [
     path('admin-panel/shipments/<int:shipment_id>/status/', views.admin_update_shipment_status, name='admin_update_shipment_status'),
     path('admin-panel/shipments/<int:shipment_id>/assign/', views.admin_assign_shipper, name='admin_assign_shipper'),
 
-    # ─── Admin Panel — Payments ───
-    path('admin-panel/payments/<int:payment_id>/confirm/', views.admin_confirm_payment, name='admin_confirm_payment'),
-    path('admin-panel/payments/<int:payment_id>/refund/', views.admin_refund_payment, name='admin_refund_payment'),
+    # ─── Clothes (customer-facing) ───
+    path('clothes/', views.clothing_list, name='clothing_list'),
+    path('clothes/<int:clothing_id>/', views.clothing_detail, name='clothing_detail'),
+    path('clothes/<int:clothing_id>/add-to-cart/', views.add_clothing_to_cart, name='add_clothing_to_cart'),
+    path('clothes/<int:clothing_id>/add-to-cart/ajax/', views.add_clothing_to_cart_ajax, name='add_clothing_to_cart_ajax'),
+
+    # ─── Admin Panel — Clothes ───
+    path('admin-panel/clothes/', views.admin_clothes, name='admin_clothes'),
+    path('admin-panel/clothes/add/', views.admin_add_clothing, name='admin_add_clothing'),
+    path('admin-panel/clothes/<int:clothing_id>/edit/', views.admin_edit_clothing, name='admin_edit_clothing'),
+    path('admin-panel/clothes/<int:clothing_id>/delete/', views.admin_delete_clothing, name='admin_delete_clothing'),
+    path('admin-panel/clothes/<int:clothing_id>/variants/add/', views.admin_add_clothing_variant, name='admin_add_clothing_variant'),
+    path('admin-panel/clothes/<int:clothing_id>/variants/<int:variant_id>/delete/', views.admin_delete_clothing_variant, name='admin_delete_clothing_variant'),
 ]

@@ -24,16 +24,31 @@ class Order(models.Model):
 
 
 class OrderItem(models.Model):
+    PRODUCT_TYPE_CHOICES = [
+        ('book', 'Sách'),
+        ('clothing', 'Quần Áo'),
+    ]
+
     order = models.ForeignKey(Order, on_delete=models.CASCADE, related_name='items')
-    book_id = models.IntegerField()
-    book_title = models.CharField(max_length=255)
-    book_author = models.CharField(max_length=255)
+    product_type = models.CharField(max_length=20, choices=PRODUCT_TYPE_CHOICES, default='book')
+
+    book_id = models.IntegerField(null=True, blank=True)
+    book_title = models.CharField(max_length=255, blank=True)
+    book_author = models.CharField(max_length=255, blank=True)
+
+    variant_id = models.IntegerField(null=True, blank=True)
+    clothing_name = models.CharField(max_length=255, blank=True)
+    clothing_size = models.CharField(max_length=10, blank=True)
+    clothing_color = models.CharField(max_length=20, blank=True)
+    clothing_material = models.CharField(max_length=50, blank=True)
+
     unit_price = models.DecimalField(max_digits=10, decimal_places=2)
     quantity = models.IntegerField()
     subtotal = models.DecimalField(max_digits=12, decimal_places=2)
 
     def __str__(self):
-        return f"{self.book_title} x{self.quantity}"
+        name = self.book_title or self.clothing_name
+        return f"{name} x{self.quantity}"
 
 
 class OrderStatusLog(models.Model):

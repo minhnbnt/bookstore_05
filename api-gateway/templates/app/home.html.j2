@@ -24,17 +24,16 @@
                  stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/>
             </svg>
-            Hơn {{ books|length }}+ đầu sách chất lượng
+            Hệ sinh thái mua sắm: {{ books|length }} sách + {{ clothes|length }} mẫu thời trang
           </span>
 
           <h1 class="font-heading font-extrabold text-4xl sm:text-5xl lg:text-6xl leading-tight text-[#1E1B4B] mb-5">
-            Kho sách của<br />
-            <span class="gradient-text">những người</span><br />
-            yêu tri thức
+            Sách hay và thời trang<br />
+            cho phong cách <span class="gradient-text">sống chất</span>
           </h1>
 
           <p class="text-[#6B7280] text-lg leading-relaxed mb-8 max-w-md">
-            Khám phá hàng nghìn đầu sách từ kinh điển đến hiện đại. Mỗi trang sách là một hành trình — hãy bắt đầu hành trình của bạn ngay hôm nay.
+            Từ tủ sách kinh điển đến bộ sưu tập thời trang mới, BookNest giúp bạn mua sắm trọn vẹn trong một trải nghiệm liền mạch.
           </p>
 
           <div class="flex flex-wrap gap-3">
@@ -45,6 +44,13 @@
                 <path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/>
               </svg>
               Xem tất cả sách
+            </a>
+            <a href="{% url 'clothing_list' %}" class="btn-cta">
+              <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                   stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M20.38 3.46L16 2a4 4 0 0 1-8 0L3.62 3.46a2 2 0 0 0-1.34 2.23l.58 3.47a1 1 0 0 0 .99.84H6v10c0 1.1.9 2 2 2h8a2 2 0 0 0 2-2V10h2.15a1 1 0 0 0 .99-.84l.58-3.47a2 2 0 0 0-1.34-2.23z"/>
+              </svg>
+              Khám phá quần áo
             </a>
             <a href="{% url 'cart' 1 %}" class="btn-ghost">
               <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor"
@@ -84,8 +90,8 @@
                 <path d="M16 3.13a4 4 0 0 1 0 7.75"/>
               </svg>
             </div>
-            <div class="font-heading font-bold text-2xl text-[#1E1B4B]">1,200+</div>
-            <div class="text-xs text-[#6B7280] mt-0.5">Khách hàng</div>
+            <div class="font-heading font-bold text-2xl text-[#1E1B4B]">{{ clothes|length }}+</div>
+            <div class="text-xs text-[#6B7280] mt-0.5">Mẫu thời trang</div>
           </div>
 
           <div class="glass-card rounded-2xl p-5">
@@ -119,7 +125,112 @@
   </div>
 </section>
 
-<!-- ═══════════════════ TRENDING BOOKS ═══════════════════ -->
+{% if clothes %}
+<section class="px-4 sm:px-6 pb-12" aria-labelledby="clothing-links-heading">
+  <div class="max-w-7xl mx-auto">
+    <div class="glass rounded-2xl p-5 sm:p-6">
+      <div class="flex items-center justify-between gap-3 mb-4">
+        <h2 id="clothing-links-heading" class="font-heading font-semibold text-lg text-[#1E1B4B]">
+          Lối tắt thời trang
+        </h2>
+        <span class="badge badge-cyan">{{ clothes|length }} sản phẩm mới</span>
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+        <a href="{% url 'clothing_list' %}" class="glass-card rounded-xl p-4 flex items-center justify-between hover:border-[#06B6D4]/50 transition-colors duration-200 cursor-pointer">
+          <div>
+            <div class="text-xs text-[#6B7280] mb-1">Danh mục</div>
+            <div class="font-heading font-semibold text-[#1E1B4B]">Tất cả quần áo</div>
+          </div>
+          <svg class="w-4 h-4 text-[#06B6D4]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h14"/><path d="M12 5l7 7-7 7"/></svg>
+        </a>
+
+        {% for item in clothes|slice:":3" %}
+        <a href="{% url 'clothing_detail' item.id %}" class="glass-card rounded-xl p-4 flex items-center justify-between hover:border-[#EC4899]/40 transition-colors duration-200 cursor-pointer">
+          <div class="min-w-0">
+            <div class="text-xs text-[#6B7280] mb-1">{{ item.category_name|default:"Thời trang" }}</div>
+            <div class="font-heading font-semibold text-[#1E1B4B] text-sm truncate">{{ item.name }}</div>
+          </div>
+          <svg class="w-4 h-4 text-[#EC4899] flex-shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h14"/><path d="M12 5l7 7-7 7"/></svg>
+        </a>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+</section>
+{% endif %}
+
+<!-- ═══════════ CLOTHING ═══════════ -->
+{% if clothes %}
+<section class="px-4 sm:px-6 pb-16" aria-labelledby="clothing-heading">
+  <div class="max-w-7xl mx-auto">
+
+    <div class="flex items-end justify-between mb-8">
+      <div>
+        <span class="badge badge-pink mb-2">Bộ sưu tập thời trang</span>
+        <h2 id="clothing-heading" class="font-heading font-bold text-3xl text-[#1E1B4B]">
+          Quần áo mới
+        </h2>
+      </div>
+      <a href="{% url 'clothing_list' %}" class="hidden sm:flex items-center gap-1.5 text-sm font-semibold text-[#7C3AED] hover:text-[#EC4899] transition-colors duration-200 cursor-pointer">
+        Xem tất cả
+        <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M5 12h14"/><path d="M12 5l7 7-7 7"/>
+        </svg>
+      </a>
+    </div>
+
+    <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-5">
+      {% for item in clothes %}
+      <article class="glass-card rounded-2xl flex flex-col cursor-pointer" aria-label="{{ item.name }}">
+
+        <a href="{% url 'clothing_detail' item.id %}" class="block relative w-full overflow-hidden rounded-t-2xl" style="aspect-ratio: 1 / 1; background: linear-gradient(135deg, rgba(236,72,153,0.14) 0%, rgba(6,182,212,0.10) 100%);">
+          
+          {% if item.image_url %}
+          <img src="{{ item.image_url }}" alt="{{ item.name }}" class="absolute inset-0 w-full h-full object-cover object-center" />
+          {% else %}
+          <div class="absolute inset-0 flex flex-col items-center justify-center gap-3 px-4">
+            <svg class="w-12 h-12 opacity-20" viewBox="0 0 24 24" fill="none" stroke="#EC4899" stroke-width="1.2">
+              <path d="M20.38 3.46L16 2a4 4 0 0 1-8 0L3.62 3.46a2 2 0 0 0-1.34 2.23l.58 3.47a1 1 0 0 0 .99.84H6v10c0 1.1.9 2 2 2h8a2 2 0 0 0 2-2V10h2.15a1 1 0 0 0 .99-.84l.58-3.47a2 2 0 0 0-1.34-2.23z"/>
+            </svg>
+          </div>
+          {% endif %}
+
+          {% if item.total_stock == 0 %}
+          <span class="absolute top-2 right-2 badge badge-solid-slate z-20">Hết hàng</span>
+          {% elif item.total_stock <= 5 %}
+          <span class="absolute top-2 right-2 badge badge-solid-amber z-20">Sắp hết</span>
+          {% else %}
+          <span class="absolute top-2 right-2 badge badge-solid-green z-20">Còn hàng</span>
+          {% endif %}
+        </a>
+
+        <div class="flex-1 flex flex-col p-4">
+          <a href="{% url 'clothing_detail' item.id %}" class="hover:text-[#EC4899] transition-colors duration-200">
+            <h3 class="font-heading font-semibold text-[#1E1B4B] text-sm leading-snug mb-1 line-clamp-2">{{ item.name }}</h3>
+          </a>
+          <p class="text-xs text-[#6B7280] mb-2">{{ item.category_name }}</p>
+
+          <div class="mt-auto flex items-center justify-between">
+            <span class="font-heading font-bold text-[#EC4899] text-base">{{ item.price|floatformat:0 }}₫</span>
+            <a href="{% url 'clothing_detail' item.id %}" class="btn-cta text-xs px-3 py-1.5">Xem</a>
+          </div>
+        </div>
+      </article>
+      {% endfor %}
+    </div>
+
+    <div class="mt-6 text-center sm:hidden">
+      <a href="{% url 'clothing_list' %}" class="btn-ghost w-full justify-center">
+        Xem thêm quần áo
+        <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h14"/><path d="M12 5l7 7-7 7"/></svg>
+      </a>
+    </div>
+  </div>
+</section>
+{% endif %}
+
+<!-- ═══════════ TRENDING BOOKS ═══════════ -->
 {% if trending_books %}
 <section class="px-4 sm:px-6 pb-16" aria-labelledby="trending-heading">
   <div class="max-w-7xl mx-auto">
@@ -127,55 +238,27 @@
     <div class="flex items-end justify-between mb-8">
       <div>
         <span class="badge badge-pink mb-2">🔥 Xu hướng</span>
-        <h2 id="trending-heading" class="font-heading font-bold text-3xl text-[#1E1B4B]">
-          Sách đang được yêu thích
-        </h2>
+        <h2 id="trending-heading" class="font-heading font-bold text-3xl text-[#1E1B4B]">Sách đang được yêu thích</h2>
       </div>
     </div>
 
-    <div class="flex gap-5 overflow-x-auto pb-4 scroll-smooth"
-         style="scroll-snap-type: x mandatory; -webkit-overflow-scrolling: touch;">
+    <div class="flex gap-5 overflow-x-auto pb-4 scroll-smooth" style="scroll-snap-type: x mandatory; -webkit-overflow-scrolling: touch;">
       {% for book in trending_books %}
-      <article class="glass-card rounded-2xl flex flex-col cursor-pointer flex-shrink-0"
-               style="width: 260px; scroll-snap-align: start;"
-               aria-label="{{ book.title }}">
+      <article class="glass-card rounded-2xl flex flex-col cursor-pointer flex-shrink-0" style="width: 260px; scroll-snap-align: start;" aria-label="{{ book.title }}">
 
-        <!-- Book cover — tỉ lệ 2:3 -->
-        <a href="{% url 'book_detail' book.id %}"
-           class="block relative w-full overflow-hidden rounded-t-2xl"
-           style="aspect-ratio: 2 / 3;
-                  background: linear-gradient(135deg,
-                    {% cycle 'rgba(124,58,237,0.14) 0%, rgba(236,72,153,0.10) 100%'
-                             'rgba(236,72,153,0.14) 0%, rgba(6,182,212,0.10) 100%'
-                             'rgba(6,182,212,0.14) 0%, rgba(124,58,237,0.10) 100%'
-                             'rgba(167,139,250,0.18) 0%, rgba(249,168,212,0.12) 100%' %});">
+        <a href="{% url 'book_detail' book.id %}" class="block relative w-full overflow-hidden rounded-t-2xl" style="aspect-ratio: 2 / 3; background: linear-gradient(135deg, rgba(124,58,237,0.14) 0%, rgba(236,72,153,0.10) 100%);">
 
-          <!-- Book spine shadow -->
-          <div class="absolute inset-y-0 left-0 w-3 z-10 pointer-events-none"
-               style="background: linear-gradient(to right, rgba(0,0,0,0.18), transparent);"></div>
+          <div class="absolute inset-y-0 left-0 w-3 z-10 pointer-events-none" style="background: linear-gradient(to right, rgba(0,0,0,0.18), transparent);"></div>
 
-          <!-- Real cover image -->
-          <img
-            data-cover-title="{{ book.title }}"
-            data-cover-author="{{ book.author }}"
-            alt="Bìa sách {{ book.title }}"
-            class="absolute inset-0 w-full h-full object-cover object-center"
-            style="opacity: 0;"
-          />
+          <img data-cover-title="{{ book.title }}" data-cover-author="{{ book.author }}" alt="Bìa sách {{ book.title }}" class="absolute inset-0 w-full h-full object-cover object-center" style="opacity: 0;" />
 
-          <!-- Fallback -->
           <div class="cover-fallback absolute inset-0 flex flex-col items-center justify-center gap-3 px-4">
-            <svg class="w-12 h-12 opacity-20" viewBox="0 0 24 24" fill="none" stroke="#7C3AED"
-                 stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/>
-              <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/>
+            <svg class="w-12 h-12 opacity-20" viewBox="0 0 24 24" fill="none" stroke="#7C3AED" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/>
             </svg>
-            <p class="text-[10px] text-[#7C3AED] opacity-40 font-heading font-semibold text-center leading-tight line-clamp-3">
-              {{ book.title }}
-            </p>
+            <p class="text-[10px] text-[#7C3AED] opacity-40 font-heading font-semibold text-center leading-tight line-clamp-3">{{ book.title }}</p>
           </div>
 
-          <!-- Stock badge -->
           {% if book.stock == 0 %}
           <span class="absolute top-2 right-2 badge badge-solid-slate z-20">Hết hàng</span>
           {% elif book.stock <= 5 %}
@@ -185,31 +268,20 @@
           {% endif %}
         </a>
 
-        <!-- Info -->
         <div class="flex-1 flex flex-col p-5">
           <a href="{% url 'book_detail' book.id %}" class="hover:text-[#7C3AED] transition-colors duration-200">
-            <h3 class="font-heading font-semibold text-[#1E1B4B] text-base leading-snug mb-1 line-clamp-2">
-              {{ book.title }}
-            </h3>
+            <h3 class="font-heading font-semibold text-[#1E1B4B] text-base leading-snug mb-1 line-clamp-2">{{ book.title }}</h3>
           </a>
           <p class="text-xs text-[#6B7280] mb-3 flex items-center gap-1">
-            <svg class="w-3 h-3 flex-shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                 stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/>
-              <circle cx="12" cy="7" r="4"/>
+            <svg class="w-3 h-3 flex-shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/>
             </svg>
             {{ book.author }}
           </p>
 
           <div class="mt-auto flex items-center justify-between">
-            <span class="font-heading font-bold text-[#7C3AED] text-lg">
-              {{ book.price|floatformat:0 }}₫
-            </span>
-            <a href="{% url 'book_detail' book.id %}"
-               class="btn-cta text-xs px-3 py-1.5"
-               aria-label="Xem chi tiết {{ book.title }}">
-              Xem chi tiết
-            </a>
+            <span class="font-heading font-bold text-[#7C3AED] text-lg">{{ book.price|floatformat:0 }}₫</span>
+            <a href="{% url 'book_detail' book.id %}" class="btn-cta text-xs px-3 py-1.5" aria-label="Xem chi tiết {{ book.title }}">Xem chi tiết</a>
           </div>
         </div>
       </article>
@@ -220,7 +292,7 @@
 </section>
 {% endif %}
 
-<!-- ═══════════════════ PERSONAL RECOMMENDATIONS ═══════════════════ -->
+<!-- ═══════════ PERSONAL RECOMMENDATIONS ═══════════ -->
 {% if personal_books %}
 <section class="px-4 sm:px-6 pb-16" aria-labelledby="personal-heading">
   <div class="max-w-7xl mx-auto">
@@ -228,89 +300,34 @@
     <div class="flex items-end justify-between mb-8">
       <div>
         <span class="badge badge-purple mb-2">✨ Dành cho bạn</span>
-        <h2 id="personal-heading" class="font-heading font-bold text-3xl text-[#1E1B4B]">
-          Gợi ý riêng cho bạn
-        </h2>
+        <h2 id="personal-heading" class="font-heading font-bold text-3xl text-[#1E1B4B]">Gợi ý riêng cho bạn</h2>
       </div>
     </div>
 
-    <div class="flex gap-5 overflow-x-auto pb-4 scroll-smooth"
-         style="scroll-snap-type: x mandatory; -webkit-overflow-scrolling: touch;">
+    <div class="flex gap-5 overflow-x-auto pb-4 scroll-smooth" style="scroll-snap-type: x mandatory; -webkit-overflow-scrolling: touch;">
       {% for book in personal_books %}
-      <article class="glass-card rounded-2xl flex flex-col cursor-pointer flex-shrink-0"
-               style="width: 260px; scroll-snap-align: start;"
-               aria-label="{{ book.title }}">
+      <article class="glass-card rounded-2xl flex flex-col cursor-pointer flex-shrink-0" style="width: 260px; scroll-snap-align: start;" aria-label="{{ book.title }}">
 
-        <!-- Book cover — tỉ lệ 2:3 -->
-        <a href="{% url 'book_detail' book.id %}"
-           class="block relative w-full overflow-hidden rounded-t-2xl"
-           style="aspect-ratio: 2 / 3;
-                  background: linear-gradient(135deg,
-                    {% cycle 'rgba(124,58,237,0.14) 0%, rgba(236,72,153,0.10) 100%'
-                             'rgba(236,72,153,0.14) 0%, rgba(6,182,212,0.10) 100%'
-                             'rgba(6,182,212,0.14) 0%, rgba(124,58,237,0.10) 100%'
-                             'rgba(167,139,250,0.18) 0%, rgba(249,168,212,0.12) 100%' %});">
-
-          <!-- Book spine shadow -->
-          <div class="absolute inset-y-0 left-0 w-3 z-10 pointer-events-none"
-               style="background: linear-gradient(to right, rgba(0,0,0,0.18), transparent);"></div>
-
-          <!-- Real cover image -->
-          <img
-            data-cover-title="{{ book.title }}"
-            data-cover-author="{{ book.author }}"
-            alt="Bìa sách {{ book.title }}"
-            class="absolute inset-0 w-full h-full object-cover object-center"
-            style="opacity: 0;"
-          />
-
-          <!-- Fallback -->
+        <a href="{% url 'book_detail' book.id %}" class="block relative w-full overflow-hidden rounded-t-2xl" style="aspect-ratio: 2 / 3; background: linear-gradient(135deg, rgba(124,58,237,0.14) 0%, rgba(236,72,153,0.10) 100%);">
+          <div class="absolute inset-y-0 left-0 w-3 z-10 pointer-events-none" style="background: linear-gradient(to right, rgba(0,0,0,0.18), transparent);"></div>
+          <img data-cover-title="{{ book.title }}" data-cover-author="{{ book.author }}" alt="Bìa sách {{ book.title }}" class="absolute inset-0 w-full h-full object-cover object-center" style="opacity: 0;" />
           <div class="cover-fallback absolute inset-0 flex flex-col items-center justify-center gap-3 px-4">
-            <svg class="w-12 h-12 opacity-20" viewBox="0 0 24 24" fill="none" stroke="#7C3AED"
-                 stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/>
-              <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/>
-            </svg>
-            <p class="text-[10px] text-[#7C3AED] opacity-40 font-heading font-semibold text-center leading-tight line-clamp-3">
-              {{ book.title }}
-            </p>
+            <svg class="w-12 h-12 opacity-20" viewBox="0 0 24 24" fill="none" stroke="#7C3AED" stroke-width="1.2"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
+            <p class="text-[10px] text-[#7C3AED] opacity-40 font-heading font-semibold text-center leading-tight line-clamp-3">{{ book.title }}</p>
           </div>
-
-          <!-- Stock badge -->
-          {% if book.stock == 0 %}
-          <span class="absolute top-2 right-2 badge badge-solid-slate z-20">Hết hàng</span>
-          {% elif book.stock <= 5 %}
-          <span class="absolute top-2 right-2 badge badge-solid-amber z-20">Sắp hết</span>
-          {% else %}
-          <span class="absolute top-2 right-2 badge badge-solid-green z-20">Còn hàng</span>
-          {% endif %}
+          {% if book.stock == 0 %}<span class="absolute top-2 right-2 badge badge-solid-slate z-20">Hết hàng</span>
+          {% elif book.stock <= 5 %}<span class="absolute top-2 right-2 badge badge-solid-amber z-20">Sắp hết</span>
+          {% else %}<span class="absolute top-2 right-2 badge badge-solid-green z-20">Còn hàng</span>{% endif %}
         </a>
 
-        <!-- Info -->
         <div class="flex-1 flex flex-col p-5">
           <a href="{% url 'book_detail' book.id %}" class="hover:text-[#7C3AED] transition-colors duration-200">
-            <h3 class="font-heading font-semibold text-[#1E1B4B] text-base leading-snug mb-1 line-clamp-2">
-              {{ book.title }}
-            </h3>
+            <h3 class="font-heading font-semibold text-[#1E1B4B] text-base leading-snug mb-1 line-clamp-2">{{ book.title }}</h3>
           </a>
-          <p class="text-xs text-[#6B7280] mb-3 flex items-center gap-1">
-            <svg class="w-3 h-3 flex-shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                 stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/>
-              <circle cx="12" cy="7" r="4"/>
-            </svg>
-            {{ book.author }}
-          </p>
-
+          <p class="text-xs text-[#6B7280] mb-3">{{ book.author }}</p>
           <div class="mt-auto flex items-center justify-between">
-            <span class="font-heading font-bold text-[#7C3AED] text-lg">
-              {{ book.price|floatformat:0 }}₫
-            </span>
-            <a href="{% url 'book_detail' book.id %}"
-               class="btn-cta text-xs px-3 py-1.5"
-               aria-label="Xem chi tiết {{ book.title }}">
-              Xem chi tiết
-            </a>
+            <span class="font-heading font-bold text-[#7C3AED] text-lg">{{ book.price|floatformat:0 }}₫</span>
+            <a href="{% url 'book_detail' book.id %}" class="btn-cta text-xs px-3 py-1.5">Xem chi tiết</a>
           </div>
         </div>
       </article>
@@ -321,180 +338,96 @@
 </section>
 {% endif %}
 
-<!-- ═══════════════════ FEATURED BOOKS ═══════════════════ -->
+<!-- ═══════════ FEATURED BOOKS ═══════════ -->
 <section class="px-4 sm:px-6 pb-16" aria-labelledby="featured-heading">
   <div class="max-w-7xl mx-auto">
 
     <div class="flex items-end justify-between mb-8">
       <div>
         <span class="badge badge-pink mb-2">Nổi bật</span>
-        <h2 id="featured-heading" class="font-heading font-bold text-3xl text-[#1E1B4B]">
-          Sách được yêu thích
-        </h2>
+        <h2 id="featured-heading" class="font-heading font-bold text-3xl text-[#1E1B4B]">Sách được yêu thích</h2>
       </div>
-      <a href="{% url 'book_list' %}"
-         class="hidden sm:flex items-center gap-1.5 text-sm font-semibold text-[#7C3AED]
-                hover:text-[#EC4899] transition-colors duration-200 cursor-pointer">
+      <a href="{% url 'book_list' %}" class="hidden sm:flex items-center gap-1.5 text-sm font-semibold text-[#7C3AED] hover:text-[#EC4899] transition-colors duration-200 cursor-pointer">
         Xem tất cả
-        <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-             stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <path d="M5 12h14"/><path d="M12 5l7 7-7 7"/>
-        </svg>
+        <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h14"/><path d="M12 5l7 7-7 7"/></svg>
       </a>
     </div>
 
     <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
       {% for book in books %}
-      <article class="glass-card rounded-2xl flex flex-col cursor-pointer"
-               aria-label="{{ book.title }}">
+      <article class="glass-card rounded-2xl flex flex-col cursor-pointer" aria-label="{{ book.title }}">
 
-        <!-- Book cover — tỉ lệ 2:3 như bìa sách thật -->
-        <a href="{% url 'book_detail' book.id %}"
-           class="block relative w-full overflow-hidden rounded-t-2xl"
-           style="aspect-ratio: 2 / 3;
-                  background: linear-gradient(135deg,
-                    {% cycle 'rgba(124,58,237,0.14) 0%, rgba(236,72,153,0.10) 100%'
-                             'rgba(236,72,153,0.14) 0%, rgba(6,182,212,0.10) 100%'
-                             'rgba(6,182,212,0.14) 0%, rgba(124,58,237,0.10) 100%'
-                             'rgba(167,139,250,0.18) 0%, rgba(249,168,212,0.12) 100%' %});">
-
-          <!-- Book spine shadow (left edge — tạo cảm giác 3D) -->
-          <div class="absolute inset-y-0 left-0 w-3 z-10 pointer-events-none"
-               style="background: linear-gradient(to right, rgba(0,0,0,0.18), transparent);"></div>
-
-          <!-- Real cover image — fetched client-side via Open Library -->
-          <img
-            data-cover-title="{{ book.title }}"
-            data-cover-author="{{ book.author }}"
-            alt="Bìa sách {{ book.title }}"
-            class="absolute inset-0 w-full h-full object-cover object-center"
-            style="opacity: 0;"
-          />
-
-          <!-- Fallback (hidden once image loads) -->
-          <div class="cover-fallback absolute inset-0 flex flex-col items-center justify-center gap-3 px-4">
-            <svg class="w-12 h-12 opacity-20" viewBox="0 0 24 24" fill="none" stroke="#7C3AED"
-                 stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/>
-              <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/>
-            </svg>
-            <p class="text-[10px] text-[#7C3AED] opacity-40 font-heading font-semibold text-center leading-tight line-clamp-3">
-              {{ book.title }}
-            </p>
+        <a href="{% url 'book_detail' book.id %}" class="block relative w-full overflow-hidden rounded-t-2xl" style="aspect-ratio: 2 / 3; background: linear-gradient(135deg, rgba(124,58,237,0.14) 0%, rgba(236,72,153,0.10) 100%);">
+          <div class="absolute inset-y-0 left-0 w-3 z-10" style="background: linear-gradient(to right, rgba(0,0,0,0.18), transparent);"></div>
+          <img data-cover-title="{{ book.title }}" data-cover-author="{{ book.author }}" alt="Bìa sách {{ book.title }}" class="absolute inset-0 w-full h-full object-cover" style="opacity: 0;" />
+          <div class="cover-fallback absolute inset-0 flex flex-col items-center justify-center gap-3">
+            <svg class="w-12 h-12 opacity-20" viewBox="0 0 24 24" fill="none" stroke="#7C3AED" stroke-width="1.2"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
+            <p class="text-[10px] text-[#7C3AED] opacity-40 font-semibold text-center line-clamp-3">{{ book.title }}</p>
           </div>
-
-          <!-- Stock badge -->
-          {% if book.stock == 0 %}
-          <span class="absolute top-2 right-2 badge badge-solid-slate z-20">Hết hàng</span>
-          {% elif book.stock <= 5 %}
-          <span class="absolute top-2 right-2 badge badge-solid-amber z-20">Sắp hết</span>
-          {% else %}
-          <span class="absolute top-2 right-2 badge badge-solid-green z-20">Còn hàng</span>
-          {% endif %}
+          {% if book.stock == 0 %}<span class="absolute top-2 right-2 badge badge-solid-slate">Hết hàng</span>
+          {% elif book.stock <= 5 %}<span class="absolute top-2 right-2 badge badge-solid-amber">Sắp hết</span>
+          {% else %}<span class="absolute top-2 right-2 badge badge-solid-green">Còn hàng</span>{% endif %}
         </a>
 
-        <!-- Info -->
         <div class="flex-1 flex flex-col p-5">
-          <a href="{% url 'book_detail' book.id %}" class="hover:text-[#7C3AED] transition-colors duration-200">
-            <h3 class="font-heading font-semibold text-[#1E1B4B] text-base leading-snug mb-1 line-clamp-2">
-              {{ book.title }}
-            </h3>
+          <a href="{% url 'book_detail' book.id %}" class="hover:text-[#7C3AED]">
+            <h3 class="font-heading font-semibold text-[#1E1B4B] text-base mb-1 line-clamp-2">{{ book.title }}</h3>
           </a>
-          <p class="text-xs text-[#6B7280] mb-3 flex items-center gap-1">
-            <svg class="w-3 h-3 flex-shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                 stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/>
-              <circle cx="12" cy="7" r="4"/>
-            </svg>
-            {{ book.author }}
-          </p>
-
+          <p class="text-xs text-[#6B7280] mb-3">{{ book.author }}</p>
           <div class="mt-auto flex items-center justify-between">
-            <span class="font-heading font-bold text-[#7C3AED] text-lg">
-              {{ book.price|floatformat:0 }}₫
-            </span>
-            <a href="{% url 'book_detail' book.id %}"
-               class="btn-cta text-xs px-3 py-1.5"
-               aria-label="Xem chi tiết {{ book.title }}">
-              Xem chi tiết
-            </a>
+            <span class="font-heading font-bold text-[#7C3AED] text-lg">{{ book.price|floatformat:0 }}₫</span>
+            <a href="{% url 'book_detail' book.id %}" class="btn-cta text-xs px-3 py-1.5">Xem chi tiết</a>
           </div>
         </div>
       </article>
       {% empty %}
       <div class="col-span-4 glass rounded-2xl p-12 text-center">
-        <svg class="w-16 h-16 mx-auto mb-4 opacity-30" viewBox="0 0 24 24" fill="none"
-             stroke="#7C3AED" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"
-             aria-hidden="true">
-          <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/>
-          <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/>
-        </svg>
+        <svg class="w-16 h-16 mx-auto mb-4 opacity-30" viewBox="0 0 24 24" fill="none" stroke="#7C3AED" stroke-width="1.5"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
         <p class="text-[#6B7280] font-medium">Không có sách nào để hiển thị.</p>
       </div>
       {% endfor %}
     </div>
 
-    <!-- View all — mobile -->
     <div class="mt-6 text-center sm:hidden">
       <a href="{% url 'book_list' %}" class="btn-ghost w-full justify-center">
         Xem tất cả sách
-        <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-             stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <path d="M5 12h14"/><path d="M12 5l7 7-7 7"/>
-        </svg>
+        <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h14"/><path d="M12 5l7 7-7 7"/></svg>
       </a>
     </div>
   </div>
 </section>
 
-<!-- ═══════════════════ WHY US ═══════════════════ -->
+<!-- ═══════════ WHY US ═══════════ -->
 <section class="px-4 sm:px-6 pb-16" aria-labelledby="why-heading">
   <div class="max-w-7xl mx-auto">
     <div class="glass rounded-3xl px-8 sm:px-12 py-12">
 
       <div class="text-center mb-10">
         <span class="badge badge-cyan mb-3">Tại sao chọn chúng tôi</span>
-        <h2 id="why-heading" class="font-heading font-bold text-3xl text-[#1E1B4B]">
-          Trải nghiệm đọc sách khác biệt
-        </h2>
+        <h2 id="why-heading" class="font-heading font-bold text-3xl text-[#1E1B4B]">Trải nghiệm đọc sách khác biệt</h2>
       </div>
 
       <div class="grid grid-cols-1 sm:grid-cols-3 gap-6">
 
         <div class="glass-card rounded-2xl p-6 text-center">
-          <div class="w-12 h-12 rounded-2xl flex items-center justify-center mx-auto mb-4"
-               style="background: linear-gradient(135deg,#7C3AED,#A78BFA);">
-            <svg class="w-6 h-6 text-white" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                 stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/>
-            </svg>
+          <div class="w-12 h-12 rounded-2xl flex items-center justify-center mx-auto mb-4" style="background: linear-gradient(135deg,#7C3AED,#A78BFA);">
+            <svg class="w-6 h-6 text-white" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg>
           </div>
           <h3 class="font-heading font-semibold text-[#1E1B4B] mb-2">Tuyển chọn kỹ lưỡng</h3>
           <p class="text-sm text-[#6B7280] leading-relaxed">Mỗi cuốn sách đều được đội ngũ biên tập lựa chọn kỹ càng để đảm bảo chất lượng nội dung.</p>
         </div>
 
         <div class="glass-card rounded-2xl p-6 text-center">
-          <div class="w-12 h-12 rounded-2xl flex items-center justify-center mx-auto mb-4"
-               style="background: linear-gradient(135deg,#EC4899,#F9A8D4);">
-            <svg class="w-6 h-6 text-white" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                 stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <rect x="1" y="3" width="15" height="13"/>
-              <polygon points="16 8 20 8 23 11 23 16 16 16 16 8"/>
-              <circle cx="5.5" cy="18.5" r="2.5"/>
-              <circle cx="18.5" cy="18.5" r="2.5"/>
-            </svg>
+          <div class="w-12 h-12 rounded-2xl flex items-center justify-center mx-auto mb-4" style="background: linear-gradient(135deg,#EC4899,#F9A8D4);">
+            <svg class="w-6 h-6 text-white" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="1" y="3" width="15" height="13"/><polygon points="16 8 20 8 23 11 23 16 16 16 16 8"/><circle cx="5.5" cy="18.5" r="2.5"/><circle cx="18.5" cy="18.5" r="2.5"/></svg>
           </div>
           <h3 class="font-heading font-semibold text-[#1E1B4B] mb-2">Giao hàng nhanh chóng</h3>
           <p class="text-sm text-[#6B7280] leading-relaxed">Đặt hàng hôm nay, nhận sách ngay ngày mai. Dịch vụ giao hàng tận nơi toàn quốc.</p>
         </div>
 
         <div class="glass-card rounded-2xl p-6 text-center">
-          <div class="w-12 h-12 rounded-2xl flex items-center justify-center mx-auto mb-4"
-               style="background: linear-gradient(135deg,#06B6D4,#0891B2);">
-            <svg class="w-6 h-6 text-white" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                 stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
-            </svg>
+          <div class="w-12 h-12 rounded-2xl flex items-center justify-center mx-auto mb-4" style="background: linear-gradient(135deg,#06B6D4,#0891B2);">
+            <svg class="w-6 h-6 text-white" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
           </div>
           <h3 class="font-heading font-semibold text-[#1E1B4B] mb-2">Bảo đảm chất lượng</h3>
           <p class="text-sm text-[#6B7280] leading-relaxed">Cam kết hoàn tiền 100% nếu sản phẩm không đúng mô tả. Mua sắm an tâm, không lo rủi ro.</p>
@@ -505,55 +438,32 @@
   </div>
 </section>
 
-<!-- ═══════════════════ CTA BANNER ═══════════════════ -->
+<!-- ═══════════ CTA BANNER ═══════════ -->
 <section class="px-4 sm:px-6 pb-8" aria-labelledby="cta-heading">
   <div class="max-w-7xl mx-auto">
-    <div class="rounded-3xl p-10 sm:p-14 text-center relative overflow-hidden"
-         style="background: linear-gradient(135deg, #7C3AED 0%, #EC4899 60%, #06B6D4 100%);">
+    <div class="rounded-3xl p-10 sm:p-14 text-center relative overflow-hidden" style="background: linear-gradient(135deg, #7C3AED 0%, #EC4899 60%, #06B6D4 100%);">
 
-      <!-- Decorative circles -->
-      <div class="absolute top-0 left-0 w-48 h-48 rounded-full opacity-20 pointer-events-none"
-           style="background: radial-gradient(circle, white, transparent 70%); transform: translate(-30%,-30%);"></div>
-      <div class="absolute bottom-0 right-0 w-64 h-64 rounded-full opacity-15 pointer-events-none"
-           style="background: radial-gradient(circle, white, transparent 70%); transform: translate(30%,30%);"></div>
+      <div class="absolute top-0 left-0 w-48 h-48 rounded-full opacity-20" style="background: radial-gradient(circle, white, transparent 70%); transform: translate(-30%,-30%);"></div>
+      <div class="absolute bottom-0 right-0 w-64 h-64 rounded-full opacity-15" style="background: radial-gradient(circle, white, transparent 70%); transform: translate(30%,30%);"></div>
 
       <div class="relative">
-        <span class="inline-flex items-center gap-1.5 badge mb-4"
-              style="background: rgba(255,255,255,0.20); color: #fff; border-color: rgba(255,255,255,0.30);">
-          <svg class="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-               stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/>
-          </svg>
+        <span class="inline-flex items-center gap-1.5 badge mb-4" style="background: rgba(255,255,255,0.20); color: #fff; border-color: rgba(255,255,255,0.30);">
+          <svg class="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
           Ưu đãi đặc biệt
         </span>
-        <h2 id="cta-heading" class="font-heading font-extrabold text-3xl sm:text-4xl text-white mb-4">
-          Bắt đầu hành trình đọc sách<br class="hidden sm:block" /> của bạn ngay hôm nay
-        </h2>
-        <p class="text-white/80 text-base max-w-xl mx-auto mb-8">
-          Hàng nghìn đầu sách đang chờ bạn. Miễn phí giao hàng cho đơn hàng đầu tiên!
-        </p>
+        <h2 id="cta-heading" class="font-heading font-extrabold text-3xl sm:text-4xl text-white mb-4">Bắt đầu hành trình đọc sách<br class="hidden sm:block" /> của bạn ngay hôm nay</h2>
+        <p class="text-white/80 text-base max-w-xl mx-auto mb-8">Hàng nghìn đầu sách đang chờ bạn. Miễn phí giao hàng cho đơn hàng đầu tiên!</p>
         <div class="flex flex-wrap gap-3 justify-center">
-          <a href="{% url 'book_list' %}"
-             class="inline-flex items-center gap-2 px-6 py-3 rounded-xl font-heading font-semibold
-                    text-[#7C3AED] bg-white hover:bg-white/90 transition-all duration-200
-                    shadow-lg cursor-pointer text-sm">
-            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                 stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <circle cx="11" cy="11" r="8"/>
-              <line x1="21" y1="21" x2="16.65" y2="16.65"/>
-            </svg>
+          <a href="{% url 'book_list' %}" class="inline-flex items-center gap-2 px-6 py-3 rounded-xl font-heading font-semibold text-[#7C3AED] bg-white hover:bg-white/90 transition-all duration-200 shadow-lg cursor-pointer text-sm">
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
             Khám phá ngay
           </a>
-          <a href="{% url 'cart' 1 %}"
-             class="inline-flex items-center gap-2 px-6 py-3 rounded-xl font-heading font-semibold
-                    text-white border-2 border-white/50 hover:bg-white/10 transition-all duration-200
-                    cursor-pointer text-sm">
-            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                 stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <circle cx="9" cy="21" r="1"/>
-              <circle cx="20" cy="21" r="1"/>
-              <path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"/>
-            </svg>
+          <a href="{% url 'clothing_list' %}" class="inline-flex items-center gap-2 px-6 py-3 rounded-xl font-heading font-semibold text-white border-2 border-white/50 hover:bg-white/10 transition-all duration-200 cursor-pointer text-sm">
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20.38 3.46L16 2a4 4 0 0 1-8 0L3.62 3.46a2 2 0 0 0-1.34 2.23l.58 3.47a1 1 0 0 0 .99.84H6v10c0 1.1.9 2 2 2h8a2 2 0 0 0 2-2V10h2.15a1 1 0 0 0 .99-.84l.58-3.47a2 2 0 0 0-1.34-2.23z"/></svg>
+            Xem thời trang
+          </a>
+          <a href="{% url 'cart' 1 %}" class="inline-flex items-center gap-2 px-6 py-3 rounded-xl font-heading font-semibold text-white border-2 border-white/50 hover:bg-white/10 transition-all duration-200 cursor-pointer text-sm">
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="9" cy="21" r="1"/><circle cx="20" cy="21" r="1"/><path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"/></svg>
             Xem giỏ hàng
           </a>
         </div>

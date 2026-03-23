@@ -12,6 +12,7 @@ from .serializers import (
 )
 
 BOOK_SERVICE_URL = "http://book-service:8000"
+CLOTHES_SERVICE_URL = "http://clothes-service:8000"
 CART_SERVICE_URL = "http://cart-service:8000"
 PAY_SERVICE_URL = "http://pay-service:8000"
 SHIP_SERVICE_URL = "http://ship-service:8000"
@@ -28,6 +29,24 @@ class OrderListCreate(APIView):
         serializer = OrderSerializer(orders, many=True)
         return Response(serializer.data)
 
+    def _fetch_book(self, book_id):
+        try:
+            r = requests.get(f"{BOOK_SERVICE_URL}/books/{book_id}/", timeout=5)
+            if r.status_code == 200:
+                return r.json(), None
+            return None, f"Book {book_id} not found"
+        except Exception as e:
+            return None, f"Cannot reach book-service for book {book_id}: {e}"
+
+    def _fetch_clothing_variant(self, variant_id):
+        try:
+            r = requests.get(f"{CLOTHES_SERVICE_URL}/clothes/variants/{variant_id}/", timeout=5)
+            if r.status_code == 200:
+                return r.json(), None
+            return None, f"Clothing variant {variant_id} not found"
+        except Exception as e:
+            return None, f"Cannot reach clothes-service for variant {variant_id}: {e}"
+
     def post(self, request):
         serializer = OrderCreateSerializer(data=request.data)
         if not serializer.is_valid():
@@ -40,46 +59,80 @@ class OrderListCreate(APIView):
         if not items_input:
             return Response({"error": "Cart is empty"}, status=status.HTTP_400_BAD_REQUEST)
 
-        # 1. Snapshot book data and compute totals
         order_items = []
         total_amount = Decimal('0')
         errors = []
 
         for item in items_input:
-            book_id = item.get('book_id')
-            quantity = item.get('quantity', 1)
+            product_type = item.get('product_type', 'book')
 
-            try:
-                r = requests.get(f"{BOOK_SERVICE_URL}/books/{book_id}/", timeout=5)
-                if r.status_code != 200:
-                    errors.append(f"Book {book_id} not found")
+            if product_type == 'book':
+                book_id = item.get('book_id')
+                quantity = item.get('quantity', 1)
+
+                if not book_id:
+                    errors.append("book_id is required for book items")
                     continue
-                book = r.json()
-            except Exception as e:
-                errors.append(f"Cannot reach book-service for book {book_id}: {e}")
-                continue
 
-            if book.get('stock', 0) < quantity:
-                errors.append(f"Insufficient stock for '{book.get('title', book_id)}' (need {quantity}, have {book.get('stock', 0)})")
-                continue
+                book, error = self._fetch_book(book_id)
+                if error:
+                    errors.append(error)
+                    continue
 
-            unit_price = Decimal(str(book['price']))
-            subtotal = unit_price * quantity
-            total_amount += subtotal
+                if book.get('stock', 0) < quantity:
+                    errors.append(f"Insufficient stock for '{book.get('title', book_id)}' (need {quantity}, have {book.get('stock', 0)})")
+                    continue
 
-            order_items.append({
-                'book_id': book_id,
-                'book_title': book.get('title', ''),
-                'book_author': book.get('author', ''),
-                'unit_price': unit_price,
-                'quantity': quantity,
-                'subtotal': subtotal,
-            })
+                unit_price = Decimal(str(book['price']))
+                subtotal = unit_price * quantity
+                total_amount += subtotal
+
+                order_items.append({
+                    'product_type': 'book',
+                    'book_id': book_id,
+                    'book_title': book.get('title', ''),
+                    'book_author': book.get('author', ''),
+                    'unit_price': unit_price,
+                    'quantity': quantity,
+                    'subtotal': subtotal,
+                })
+
+            elif product_type == 'clothing':
+                variant_id = item.get('variant_id')
+                quantity = item.get('quantity', 1)
+
+                if not variant_id:
+                    errors.append("variant_id is required for clothing items")
+                    continue
+
+                variant, error = self._fetch_clothing_variant(variant_id)
+                if error:
+                    errors.append(error)
+                    continue
+
+                if variant.get('stock', 0) < quantity:
+                    errors.append(f"Insufficient stock for '{variant.get('clothing_name', variant_id)}' (need {quantity}, have {variant.get('stock', 0)})")
+                    continue
+
+                unit_price = Decimal(str(variant.get('clothing_price', variant.get('price', 0))))
+                subtotal = unit_price * quantity
+                total_amount += subtotal
+
+                order_items.append({
+                    'product_type': 'clothing',
+                    'variant_id': variant_id,
+                    'clothing_name': variant.get('clothing_name', ''),
+                    'clothing_size': variant.get('size', ''),
+                    'clothing_color': variant.get('color', ''),
+                    'clothing_material': '',
+                    'unit_price': unit_price,
+                    'quantity': quantity,
+                    'subtotal': subtotal,
+                })
 
         if errors:
             return Response({"errors": errors}, status=status.HTTP_400_BAD_REQUEST)
 
-        # 2. Create order
         order = Order.objects.create(
             customer_id=customer_id,
             total_amount=total_amount,
@@ -98,18 +151,26 @@ class OrderListCreate(APIView):
             note='Order created via checkout',
         )
 
-        # 3. Reduce stock in book-service
         for oi in order_items:
-            try:
-                requests.patch(
-                    f"{BOOK_SERVICE_URL}/books/{oi['book_id']}/",
-                    json={"reduce_stock": oi['quantity']},
-                    timeout=5,
-                )
-            except Exception:
-                pass  # Best-effort; should be saga/compensating in production
+            if oi['product_type'] == 'book':
+                try:
+                    requests.patch(
+                        f"{BOOK_SERVICE_URL}/books/{oi['book_id']}/",
+                        json={"reduce_stock": oi['quantity']},
+                        timeout=5,
+                    )
+                except Exception:
+                    pass
+            elif oi['product_type'] == 'clothing':
+                try:
+                    requests.patch(
+                        f"{CLOTHES_SERVICE_URL}/clothes/variants/{oi['variant_id']}/stock/reduce/",
+                        json={"reduce_stock": oi['quantity'], "reference_id": order.id},
+                        timeout=5,
+                    )
+                except Exception:
+                    pass
 
-        # 4. Clear cart
         try:
             requests.delete(
                 f"{CART_SERVICE_URL}/carts/{customer_id}/clear/",
@@ -118,7 +179,6 @@ class OrderListCreate(APIView):
         except Exception:
             pass
 
-        # 5. Create payment (best-effort, pay-service may not exist yet)
         try:
             requests.post(
                 f"{PAY_SERVICE_URL}/payments/",
@@ -216,16 +276,25 @@ class OrderCancel(APIView):
             note=request.data.get('note', 'Cancelled by customer'),
         )
 
-        # Restore stock
         for item in order.items.all():
-            try:
-                requests.post(
-                    f"{BOOK_SERVICE_URL}/books/{item.book_id}/stock/restock/",
-                    json={"quantity": item.quantity, "reason": "order_cancelled"},
-                    timeout=5,
-                )
-            except Exception:
-                pass
+            if item.product_type == 'book':
+                try:
+                    requests.post(
+                        f"{BOOK_SERVICE_URL}/books/{item.book_id}/stock/restock/",
+                        json={"quantity": item.quantity, "reason": "order_cancelled"},
+                        timeout=5,
+                    )
+                except Exception:
+                    pass
+            elif item.product_type == 'clothing':
+                try:
+                    requests.post(
+                        f"{CLOTHES_SERVICE_URL}/clothes/variants/{item.variant_id}/stock/restock/",
+                        json={"quantity": item.quantity, "reason": "order_cancelled"},
+                        timeout=5,
+                    )
+                except Exception:
+                    pass
 
         return Response(OrderSerializer(order).data)
 

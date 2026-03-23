@@ -18,6 +18,7 @@ STAFF_SERVICE_URL = "http://staff-service:8000"
 MANAGER_SERVICE_URL = "http://manager-service:8000"
 COMMENT_RATE_SERVICE_URL = "http://comment-rate-service:8000"
 RECOMMENDER_SERVICE_URL = "http://recommender-ai-service:8000"
+CLOTHES_SERVICE_URL = "http://clothes-service:8000"
 
 
 # ─────────────────────────────────────────────
@@ -157,6 +158,14 @@ def home(request):
     except Exception:
         books = []
 
+    # Get clothing items
+    try:
+        r = requests.get(f"{CLOTHES_SERVICE_URL}/clothes/", timeout=5)
+        r.raise_for_status()
+        clothes = r.json()
+    except Exception:
+        clothes = []
+
     # Try to get trending books from recommender
     trending_ids = []
     try:
@@ -192,6 +201,7 @@ def home(request):
     ctx["books"] = books
     ctx["trending_books"] = trending_books[:8]
     ctx["personal_books"] = personal_books[:8]
+    ctx["clothes"] = clothes[:8]
     return render(request, "app/home.html.j2", ctx)
 
 
@@ -2130,3 +2140,458 @@ def admin_refund_payment(request, payment_id):
     if order_id:
         return redirect("admin_order_detail", order_id=int(order_id))
     return redirect("admin_orders")
+
+
+# ─────────────────────────────────────────────
+#  Clothes pages (customer-facing)
+# ─────────────────────────────────────────────
+
+def clothing_list(request):
+    """List all clothing items."""
+    try:
+        r = requests.get(f"{CLOTHES_SERVICE_URL}/clothes/", timeout=5)
+        r.raise_for_status()
+        clothes = r.json()
+    except Exception:
+        clothes = []
+
+    categories = []
+    try:
+        r = requests.get(f"{CLOTHES_SERVICE_URL}/clothes/categories/", timeout=3)
+        if r.status_code == 200:
+            categories = r.json()
+    except Exception:
+        pass
+
+    ctx = _base_ctx(request)
+    ctx["clothes"] = clothes
+    ctx["clothes_json"] = json.dumps(clothes)
+    ctx["categories"] = categories
+    return render(request, "app/clothes.html.j2", ctx)
+
+
+def clothing_detail(request, clothing_id):
+    """Clothing item detail with size/color selection."""
+    try:
+        r = requests.get(f"{CLOTHES_SERVICE_URL}/clothes/{clothing_id}/", timeout=5)
+        r.raise_for_status()
+        clothing = r.json()
+    except Exception:
+        clothing = None
+
+    if not clothing:
+        messages.error(request, "Không tìm thấy sản phẩm.")
+        return redirect("clothing_list")
+
+    related_clothes = []
+    category_slug = clothing.get("category_slug")
+    try:
+        r = requests.get(f"{CLOTHES_SERVICE_URL}/clothes/", timeout=4)
+        if r.status_code == 200:
+            all_clothes = r.json()
+            if category_slug:
+                same_category = [
+                    item
+                    for item in all_clothes
+                    if item.get("category") == clothing.get("category")
+                    and item.get("id") != clothing_id
+                ]
+                related_clothes = same_category[:4]
+            else:
+                related_clothes = [
+                    item for item in all_clothes if item.get("id") != clothing_id
+                ][:4]
+    except Exception:
+        related_clothes = []
+
+    ctx = _base_ctx(request)
+    ctx["clothing"] = clothing
+    ctx["related_clothes"] = related_clothes
+    return render(request, "app/clothing_detail.html.j2", ctx)
+
+
+@require_POST
+def add_clothing_to_cart(request, clothing_id):
+    """Add clothing item with selected variant to cart."""
+    if not _require_login(request):
+        return redirect("clothing_list")
+
+    customer_id = request.session["customer_id"]
+
+    variant_id = request.POST.get("variant_id")
+    quantity = request.POST.get("quantity", 1)
+
+    if not variant_id:
+        messages.error(request, "Vui lòng chọn kích thước và màu sắc.")
+        return redirect("clothing_detail", clothing_id=clothing_id)
+
+    try:
+        quantity = max(1, int(quantity))
+    except (ValueError, TypeError):
+        quantity = 1
+
+    try:
+        r = requests.post(
+            f"{CART_SERVICE_URL}/carts/items/",
+            json={
+                "customer_id": customer_id,
+                "product_type": "clothing",
+                "variant_id": int(variant_id),
+                "quantity": quantity,
+            },
+            timeout=5,
+        )
+        if r.status_code in (200, 201):
+            messages.success(request, "Đã thêm sản phẩm vào giỏ hàng!")
+        else:
+            messages.error(request, f"Không thể thêm vào giỏ hàng (lỗi {r.status_code}).")
+    except Exception:
+        messages.error(request, "Không thể kết nối tới dịch vụ giỏ hàng.")
+
+    return redirect("clothing_detail", clothing_id=clothing_id)
+
+
+@require_POST
+def add_clothing_to_cart_ajax(request, clothing_id):
+    """JSON endpoint for adding clothing to cart via AJAX."""
+    if not _require_login(request):
+        return JsonResponse({"ok": False, "error": "login_required"}, status=401)
+
+    customer_id = request.session["customer_id"]
+
+    variant_id = request.POST.get("variant_id")
+    quantity = request.POST.get("quantity", 1)
+
+    if not variant_id:
+        return JsonResponse({"ok": False, "error": "variant_id is required"}, status=400)
+
+    try:
+        quantity = max(1, int(quantity))
+    except (ValueError, TypeError):
+        quantity = 1
+
+    try:
+        r = requests.post(
+            f"{CART_SERVICE_URL}/carts/items/",
+            json={
+                "customer_id": customer_id,
+                "product_type": "clothing",
+                "variant_id": int(variant_id),
+                "quantity": quantity,
+            },
+            timeout=5,
+        )
+        if r.status_code in (200, 201):
+            cart_count = _cart_item_count(customer_id)
+            return JsonResponse({"ok": True, "cart_count": cart_count})
+        else:
+            return JsonResponse(
+                {"ok": False, "error": f"cart-service lỗi {r.status_code}"},
+                status=502,
+            )
+    except Exception:
+        return JsonResponse(
+            {"ok": False, "error": "Không thể kết nối tới dịch vụ giỏ hàng."},
+            status=503,
+        )
+
+
+# ─────────────────────────────────────────────
+#  Admin Panel — Clothes management
+# ─────────────────────────────────────────────
+
+def admin_clothes(request):
+    """List all clothing items (admin view)."""
+    if not _require_admin(request):
+        return redirect("admin_login")
+
+    clothes = []
+    try:
+        r = requests.get(f"{CLOTHES_SERVICE_URL}/clothes/", timeout=5)
+        if r.status_code == 200:
+            clothes = r.json()
+    except Exception as e:
+        messages.error(request, f"Lỗi kết nối clothes-service: {e}")
+
+    categories = []
+    try:
+        r = requests.get(f"{CLOTHES_SERVICE_URL}/clothes/categories/", timeout=3)
+        if r.status_code == 200:
+            categories = r.json()
+    except Exception:
+        pass
+
+    ctx = _base_ctx(request)
+    ctx["clothes"] = clothes
+    ctx["categories"] = categories
+    ctx["admin_name"] = request.session.get("admin_name", "Admin")
+    return render(request, "app/admin_clothes.html.j2", ctx)
+
+
+def admin_add_clothing(request):
+    """GET: show add clothing form. POST: create clothing via clothes-service."""
+    if not _require_admin(request):
+        return redirect("admin_login")
+
+    categories = []
+    try:
+        r = requests.get(f"{CLOTHES_SERVICE_URL}/clothes/categories/", timeout=3)
+        if r.status_code == 200:
+            categories = r.json()
+    except Exception:
+        pass
+
+    errors = {}
+    values = {}
+
+    if request.method == "POST":
+        name = request.POST.get("name", "").strip()
+        price_raw = request.POST.get("price", "").strip()
+        material = request.POST.get("material", "cotton")
+        category = request.POST.get("category") or None
+        description = request.POST.get("description", "").strip()
+        image_url = request.POST.get("image_url", "").strip()
+        search_name = request.POST.get("search_name", "").strip()
+
+        values = {
+            "name": name,
+            "price": price_raw,
+            "material": material,
+            "category": category,
+            "description": description,
+            "image_url": image_url,
+            "search_name": search_name,
+        }
+
+        if not name:
+            errors["name"] = "Tên sản phẩm không được để trống."
+
+        try:
+            price = float(price_raw)
+            if price <= 0:
+                errors["price"] = "Giá phải lớn hơn 0."
+        except (ValueError, TypeError):
+            errors["price"] = "Giá phải là số hợp lệ."
+            price = None
+
+        if not errors:
+            payload = {
+                "name": name,
+                "price": price,
+                "material": material,
+                "category": int(category) if category else None,
+                "description": description,
+                "image_url": image_url,
+                "search_name": search_name,
+            }
+            try:
+                r = requests.post(
+                    f"{CLOTHES_SERVICE_URL}/clothes/",
+                    json=payload,
+                    timeout=5,
+                )
+                if r.status_code == 201:
+                    clothing = r.json()
+                    messages.success(request, f'Đã thêm sản phẩm "{name}" thành công.')
+                    return redirect("admin_edit_clothing", clothing_id=clothing.get("id"))
+                else:
+                    errors["general"] = f"Lỗi từ clothes-service: {r.json()}"
+            except Exception as e:
+                errors["general"] = f"Lỗi kết nối: {e}"
+
+    return render(request, "app/admin_clothing_form.html.j2", {
+        "is_edit": False,
+        "errors": errors,
+        "values": values,
+        "categories": categories,
+        **_base_ctx(request),
+    })
+
+
+def admin_edit_clothing(request, clothing_id):
+    """GET: show edit form. POST: update clothing."""
+    if not _require_admin(request):
+        return redirect("admin_login")
+
+    clothing = None
+    try:
+        r = requests.get(f"{CLOTHES_SERVICE_URL}/clothes/{clothing_id}/", timeout=5)
+        if r.status_code == 200:
+            clothing = r.json()
+        else:
+            messages.error(request, "Không tìm thấy sản phẩm.")
+            return redirect("admin_clothes")
+    except Exception as e:
+        messages.error(request, f"Lỗi kết nối: {e}")
+        return redirect("admin_clothes")
+
+    categories = []
+    try:
+        r = requests.get(f"{CLOTHES_SERVICE_URL}/clothes/categories/", timeout=3)
+        if r.status_code == 200:
+            categories = r.json()
+    except Exception:
+        pass
+
+    errors = {}
+    values = {}
+
+    if request.method == "GET":
+        values = {
+            "name": clothing.get("name", ""),
+            "price": str(clothing.get("price", "")),
+            "material": clothing.get("material", "cotton"),
+            "category": clothing.get("category"),
+            "description": clothing.get("description", ""),
+            "image_url": clothing.get("image_url", ""),
+            "search_name": clothing.get("search_name", ""),
+        }
+
+    elif request.method == "POST":
+        name = request.POST.get("name", "").strip()
+        price_raw = request.POST.get("price", "").strip()
+        material = request.POST.get("material", "cotton")
+        category = request.POST.get("category") or None
+        description = request.POST.get("description", "").strip()
+        image_url = request.POST.get("image_url", "").strip()
+        search_name = request.POST.get("search_name", "").strip()
+
+        values = {
+            "name": name,
+            "price": price_raw,
+            "material": material,
+            "category": category,
+            "description": description,
+            "image_url": image_url,
+            "search_name": search_name,
+        }
+
+        if not name:
+            errors["name"] = "Tên sản phẩm không được để trống."
+
+        try:
+            price = float(price_raw)
+            if price <= 0:
+                errors["price"] = "Giá phải lớn hơn 0."
+        except (ValueError, TypeError):
+            errors["price"] = "Giá phải là số hợp lệ."
+            price = None
+
+        if not errors:
+            payload = {
+                "name": name,
+                "price": price,
+                "material": material,
+                "category": int(category) if category else None,
+                "description": description,
+                "image_url": image_url,
+                "search_name": search_name,
+            }
+            try:
+                r = requests.put(
+                    f"{CLOTHES_SERVICE_URL}/clothes/{clothing_id}/",
+                    json=payload,
+                    timeout=5,
+                )
+                if r.status_code == 200:
+                    messages.success(request, f'Đã cập nhật sản phẩm "{name}" thành công.')
+                    return redirect("admin_clothes")
+                else:
+                    errors["general"] = f"Lỗi từ clothes-service: {r.json()}"
+            except Exception as e:
+                errors["general"] = f"Lỗi kết nối: {e}"
+
+    return render(request, "app/admin_clothing_form.html.j2", {
+        "is_edit": True,
+        "clothing_id": clothing_id,
+        "clothing": clothing,
+        "errors": errors,
+        "values": values,
+        "categories": categories,
+        **_base_ctx(request),
+    })
+
+
+@require_POST
+def admin_delete_clothing(request, clothing_id):
+    """POST only: delete clothing item."""
+    if not _require_admin(request):
+        return redirect("admin_login")
+
+    try:
+        r = requests.delete(
+            f"{CLOTHES_SERVICE_URL}/clothes/{clothing_id}/",
+            timeout=5,
+        )
+        if r.status_code == 204:
+            messages.success(request, "Đã xóa sản phẩm thành công.")
+        else:
+            messages.error(request, f"Không thể xóa sản phẩm (HTTP {r.status_code}).")
+    except Exception as e:
+        messages.error(request, f"Lỗi kết nối: {e}")
+
+    return redirect("admin_clothes")
+
+
+@require_POST
+def admin_add_clothing_variant(request, clothing_id):
+    """Add a variant (size/color/stock) to a clothing item."""
+    if not _require_admin(request):
+        return redirect("admin_login")
+
+    size = request.POST.get("size", "").strip()
+    color = request.POST.get("color", "").strip()
+    stock_raw = request.POST.get("stock", "0").strip()
+    sku = request.POST.get("sku", "").strip()
+
+    if not size or not color:
+        messages.error(request, "Vui lòng chọn kích thước và màu sắc.")
+        return redirect("admin_edit_clothing", clothing_id=clothing_id)
+
+    try:
+        stock = max(0, int(stock_raw))
+    except (ValueError, TypeError):
+        stock = 0
+
+    if not sku:
+        sku = f"CL-{clothing_id}-{size}-{color}"
+
+    data, status_code, error = _safe_service_call(
+        "post",
+        f"{CLOTHES_SERVICE_URL}/clothes/{clothing_id}/variants/",
+        json={
+            "size": size,
+            "color": color,
+            "stock": stock,
+            "sku": sku,
+        },
+    )
+
+    if status_code == 201:
+        messages.success(request, "Đã thêm biến thể sản phẩm.")
+    else:
+        err_msg = "Không thể thêm biến thể."
+        if data:
+            err_msg = str(data.get("error", data))
+        messages.error(request, err_msg)
+
+    return redirect("admin_edit_clothing", clothing_id=clothing_id)
+
+
+@require_POST
+def admin_delete_clothing_variant(request, clothing_id, variant_id):
+    """Delete a clothing variant."""
+    if not _require_admin(request):
+        return redirect("admin_login")
+
+    data, status_code, error = _safe_service_call(
+        "delete",
+        f"{CLOTHES_SERVICE_URL}/clothes/{clothing_id}/variants/{variant_id}/",
+    )
+
+    if status_code == 204:
+        messages.success(request, "Đã xóa biến thể.")
+    else:
+        messages.error(request, "Không thể xóa biến thể.")
+
+    return redirect("admin_edit_clothing", clothing_id=clothing_id)

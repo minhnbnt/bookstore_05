@@ -32,4 +32,6 @@ class OrderCreateSerializer(serializers.Serializer):
     shipping_address = serializers.JSONField(default=dict)
     note = serializers.CharField(required=False, default='')
     items = serializers.ListField(child=serializers.DictField())
-    # Each item dict: { "book_id": int, "quantity": int }
+    # Each item dict:
+    #   Book: { "product_type": "book", "book_id": int, "quantity": int }
+    #   Clothing: { "product_type": "clothing", "variant_id": int, "quantity": int }

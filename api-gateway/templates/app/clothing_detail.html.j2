@@ -1,0 +1,338 @@
+{% extends "app/base.html.j2" %}
+
+{% block title %}{{ clothing.name }} — BookNest{% endblock %}
+
+{% block content %}
+<section class="px-4 sm:px-6 pt-8 pb-6">
+  <div class="max-w-7xl mx-auto">
+    <nav class="flex items-center gap-2 text-sm text-[#6B7280] mb-6" aria-label="Breadcrumb">
+      <a href="{% url 'home' %}" class="hover:text-[#0891B2] transition-colors">Trang chủ</a>
+      <span>/</span>
+      <a href="{% url 'clothing_list' %}" class="hover:text-[#0891B2] transition-colors">Thời trang</a>
+      <span>/</span>
+      <span class="text-[#1E1B4B] truncate">{{ clothing.name }}</span>
+    </nav>
+
+    {% if clothing %}
+    <div class="glass rounded-3xl overflow-hidden">
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-0">
+        <div class="relative" style="aspect-ratio: 1 / 1; background: linear-gradient(135deg, rgba(6,182,212,0.12), rgba(236,72,153,0.10));">
+          {% if clothing.image_url %}
+          <img src="{{ clothing.image_url }}" alt="{{ clothing.name }}" class="absolute inset-0 w-full h-full object-cover" />
+          {% else %}
+          <div class="absolute inset-0 flex items-center justify-center">
+            <svg class="w-32 h-32 text-[#06B6D4]/30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.2">
+              <path d="M20.38 3.46L16 2a4 4 0 0 1-8 0L3.62 3.46a2 2 0 0 0-1.34 2.23l.58 3.47a1 1 0 0 0 .99.84H6v10c0 1.1.9 2 2 2h8a2 2 0 0 0 2-2V10h2.15a1 1 0 0 0 .99-.84l.58-3.47a2 2 0 0 0-1.34-2.23z"/>
+            </svg>
+          </div>
+          {% endif %}
+
+          {% if not clothing.is_available %}
+          <span class="absolute top-4 left-4 badge badge-solid-slate">Ngừng bán</span>
+          {% endif %}
+          {% if clothing.total_stock == 0 %}
+          <span class="absolute top-4 right-4 badge badge-solid-red">Hết hàng</span>
+          {% elif clothing.total_stock <= 5 %}
+          <span class="absolute top-4 right-4 badge badge-solid-amber">Sắp hết ({{ clothing.total_stock }})</span>
+          {% else %}
+          <span class="absolute top-4 right-4 badge badge-solid-green">Còn {{ clothing.total_stock }}</span>
+          {% endif %}
+        </div>
+
+        <div class="p-6 lg:p-8 flex flex-col">
+          <div class="flex items-center gap-2 mb-4">
+            {% if clothing.category_name %}
+            <span class="badge badge-cyan">{{ clothing.category_name }}</span>
+            {% endif %}
+            {% if clothing.material %}
+            <span class="badge badge-purple">{{ clothing.material|title }}</span>
+            {% endif %}
+          </div>
+
+          <h1 class="font-heading font-bold text-2xl lg:text-3xl text-[#1E1B4B] mb-3">{{ clothing.name }}</h1>
+          <div class="font-heading font-extrabold text-3xl text-[#0891B2] mb-4">{{ clothing.price|floatformat:0 }}₫</div>
+
+          {% if clothing.description %}
+          <p class="text-[#6B7280] leading-relaxed mb-6">{{ clothing.description }}</p>
+          {% endif %}
+
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-6">
+            <div class="glass-card rounded-xl p-3 text-center">
+              <div class="text-xs text-[#6B7280]">Kho khả dụng</div>
+              <div class="font-heading font-bold text-[#1E1B4B] mt-1">{{ clothing.total_stock|default:0 }}</div>
+            </div>
+            <div class="glass-card rounded-xl p-3 text-center">
+              <div class="text-xs text-[#6B7280]">Đổi size</div>
+              <div class="font-heading font-bold text-[#1E1B4B] mt-1">7 ngày</div>
+            </div>
+            <div class="glass-card rounded-xl p-3 text-center">
+              <div class="text-xs text-[#6B7280]">Giao hàng</div>
+              <div class="font-heading font-bold text-[#1E1B4B] mt-1">24h-48h</div>
+            </div>
+          </div>
+
+          {% if clothing.variants %}
+          <form method="POST" action="{% url 'add_clothing_to_cart' clothing.id %}" id="clothing-add-form" class="mt-auto">
+            {% csrf_token %}
+
+            <div class="mb-5">
+              <label class="block font-heading font-semibold text-sm text-[#1E1B4B] mb-3">Kích thước</label>
+              <div class="flex flex-wrap gap-2" id="size-options">
+                {% regroup clothing.variants by size as size_list %}
+                {% for size in size_list %}
+                <button type="button"
+                        class="size-btn px-4 py-2 rounded-xl border-2 font-semibold text-sm transition-all {% if forloop.first %}border-[#0891B2] bg-cyan-50 text-[#0891B2]{% else %}border-gray-200 text-gray-600 hover:border-cyan-300{% endif %}"
+                        data-size="{{ size.grouper }}">
+                  {{ size.grouper }}
+                </button>
+                {% endfor %}
+              </div>
+            </div>
+
+            <div class="mb-5" id="color-section" style="display:none;">
+              <label class="block font-heading font-semibold text-sm text-[#1E1B4B] mb-3">Màu sắc</label>
+              <div class="flex flex-wrap gap-2" id="color-options"></div>
+            </div>
+
+            <div class="mb-5" id="stock-info" style="display:none;">
+              <span id="stock-badge" class="badge badge-solid-green"></span>
+            </div>
+
+            <input type="hidden" name="variant_id" id="selected-variant-id" required />
+
+            <div class="mb-6">
+              <label class="block font-heading font-semibold text-sm text-[#1E1B4B] mb-3">Số lượng</label>
+              <div class="inline-flex items-center gap-2 rounded-xl border border-cyan-200 bg-white/80 p-1">
+                <button type="button" class="qty-btn" onclick="stepQuantity(-1)" aria-label="Giảm số lượng">-</button>
+                <input id="qty-input" type="number" name="quantity" value="1" min="1" max="10"
+                       class="w-14 text-center bg-transparent border-0 focus:outline-none text-sm font-semibold text-[#1E1B4B]" />
+                <button type="button" class="qty-btn" onclick="stepQuantity(1)" aria-label="Tăng số lượng">+</button>
+              </div>
+            </div>
+
+            {% if customer_id %}
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <button type="submit" id="add-to-cart-btn" class="btn-primary w-full justify-center" {% if not clothing.is_available %}disabled{% endif %}>
+                <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="9" cy="21" r="1"/><circle cx="20" cy="21" r="1"/><path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"/></svg>
+                Thêm vào giỏ
+              </button>
+              <button type="button" id="buy-now-btn" class="btn-cta w-full justify-center" onclick="buyNowClothing()" {% if not clothing.is_available %}disabled{% endif %}>
+                Mua ngay
+              </button>
+            </div>
+            {% else %}
+            <a href="{% url 'login' %}?next={% url 'clothing_detail' clothing.id %}" class="btn-primary w-full justify-center">
+              Đăng nhập để mua hàng
+            </a>
+            {% endif %}
+          </form>
+          {% else %}
+          <div class="glass-card rounded-2xl p-8 text-center mt-auto">
+            <p class="text-[#6B7280]">Sản phẩm này chưa có biến thể size/màu.</p>
+          </div>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+
+    {% if related_clothes %}
+    <section class="mt-12" aria-labelledby="related-fashion-heading">
+      <div class="flex items-end justify-between mb-6">
+        <div>
+          <span class="badge badge-cyan mb-2">Gợi ý thêm</span>
+          <h2 id="related-fashion-heading" class="font-heading font-bold text-2xl text-[#1E1B4B]">Sản phẩm cùng phong cách</h2>
+        </div>
+        <a href="{% url 'clothing_list' %}" class="hidden sm:flex items-center gap-1.5 text-sm font-semibold text-[#0891B2] hover:text-[#06B6D4] transition-colors">Xem tất cả</a>
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+        {% for item in related_clothes %}
+        <article class="glass-card rounded-2xl flex flex-col">
+          <a href="{% url 'clothing_detail' item.id %}" class="block relative rounded-t-2xl overflow-hidden" style="aspect-ratio: 3 / 4; background: linear-gradient(135deg, rgba(6,182,212,0.10), rgba(236,72,153,0.08));">
+            {% if item.image_url %}
+            <img src="{{ item.image_url }}" alt="{{ item.name }}" class="absolute inset-0 w-full h-full object-cover" />
+            {% endif %}
+          </a>
+          <div class="p-4">
+            <a href="{% url 'clothing_detail' item.id %}" class="hover:text-[#0891B2]">
+              <h3 class="font-heading font-semibold text-[#1E1B4B] text-sm line-clamp-2">{{ item.name }}</h3>
+            </a>
+            <div class="mt-2 font-heading font-bold text-[#0891B2]">{{ item.price|floatformat:0 }}₫</div>
+          </div>
+        </article>
+        {% endfor %}
+      </div>
+    </section>
+    {% endif %}
+    {% endif %}
+  </div>
+</section>
+{% endblock %}
+
+{% block extra_scripts %}
+{% if clothing and clothing.variants %}
+{{ clothing.variants|json_script:"variants-data" }}
+<script>
+  document.addEventListener('DOMContentLoaded', function () {
+    var variantsDataEl = document.getElementById('variants-data');
+    if (!variantsDataEl) return;
+
+    var variants = JSON.parse(variantsDataEl.textContent || '[]');
+    var sizeBtns = document.querySelectorAll('.size-btn');
+    var colorSection = document.getElementById('color-section');
+    var colorOptions = document.getElementById('color-options');
+    var stockInfo = document.getElementById('stock-info');
+    var stockBadge = document.getElementById('stock-badge');
+    var variantInput = document.getElementById('selected-variant-id');
+    var addToCartBtn = document.getElementById('add-to-cart-btn');
+    var buyNowBtn = document.getElementById('buy-now-btn');
+    var qtyInput = document.getElementById('qty-input');
+
+    var currentSize = null;
+    var currentVariant = null;
+
+    function normalize(v) {
+      return String(v || '').trim().toLowerCase();
+    }
+
+    function bySize(size) {
+      var s = normalize(size);
+      return variants.filter(function (v) {
+        return normalize(v.size) === s;
+      });
+    }
+
+    function colorLabel(color) {
+      var map = {
+        black: 'Den', white: 'Trang', red: 'Do', blue: 'Xanh duong',
+        green: 'Xanh la', yellow: 'Vang', orange: 'Cam', purple: 'Tim',
+        pink: 'Hong', brown: 'Nau', gray: 'Xam', navy: 'Navy',
+        beige: 'Be', multicolor: 'Nhieu mau'
+      };
+      return map[color] || color;
+    }
+
+    function updateStock(variant) {
+      currentVariant = variant;
+      if (!variant) {
+        variantInput.value = '';
+        stockInfo.style.display = 'none';
+        if (addToCartBtn) addToCartBtn.disabled = true;
+        if (buyNowBtn) buyNowBtn.disabled = true;
+        return;
+      }
+
+      variantInput.value = variant.id;
+      stockInfo.style.display = 'block';
+
+      if (variant.stock > 0 && variant.is_active) {
+        stockBadge.className = 'badge badge-solid-green';
+        stockBadge.textContent = 'Con ' + variant.stock + ' san pham';
+        if (addToCartBtn) addToCartBtn.disabled = false;
+        if (buyNowBtn) buyNowBtn.disabled = false;
+        if (qtyInput) {
+          qtyInput.max = Math.min(10, variant.stock);
+          if (parseInt(qtyInput.value || '1', 10) > variant.stock) {
+            qtyInput.value = Math.min(variant.stock, 1);
+          }
+        }
+      } else {
+        stockBadge.className = 'badge badge-solid-red';
+        stockBadge.textContent = 'Het hang';
+        if (addToCartBtn) addToCartBtn.disabled = true;
+        if (buyNowBtn) buyNowBtn.disabled = true;
+      }
+    }
+
+    function renderColors(size) {
+      var rows = bySize(size);
+      colorOptions.innerHTML = '';
+
+      if (!rows.length) {
+        colorSection.style.display = 'none';
+        updateStock(null);
+        return;
+      }
+
+      colorSection.style.display = 'block';
+      rows.forEach(function (v, idx) {
+        var disabled = !v.is_active || v.stock <= 0;
+        var btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'color-btn px-3 py-2 rounded-xl border-2 font-medium text-sm transition-all';
+        if (idx === 0 && !disabled) {
+          btn.classList.add('border-[#0891B2]', 'bg-cyan-50', 'text-[#0891B2]');
+          updateStock(v);
+        } else {
+          btn.classList.add('border-gray-200', 'text-gray-600', 'hover:border-cyan-300');
+          if (idx === 0) updateStock(v);
+        }
+
+        if (disabled) {
+          btn.disabled = true;
+          btn.classList.add('opacity-50', 'cursor-not-allowed');
+        }
+
+        btn.textContent = colorLabel(v.color);
+        btn.addEventListener('click', function () {
+          document.querySelectorAll('.color-btn').forEach(function (b) {
+            b.classList.remove('border-[#0891B2]', 'bg-cyan-50', 'text-[#0891B2]');
+            b.classList.add('border-gray-200', 'text-gray-600');
+          });
+          btn.classList.remove('border-gray-200', 'text-gray-600');
+          btn.classList.add('border-[#0891B2]', 'bg-cyan-50', 'text-[#0891B2]');
+          updateStock(v);
+        });
+
+        colorOptions.appendChild(btn);
+      });
+    }
+
+    sizeBtns.forEach(function (btn, idx) {
+      btn.addEventListener('click', function () {
+        sizeBtns.forEach(function (b) {
+          b.classList.remove('border-[#0891B2]', 'bg-cyan-50', 'text-[#0891B2]');
+          b.classList.add('border-gray-200', 'text-gray-600');
+        });
+        btn.classList.remove('border-gray-200', 'text-gray-600');
+        btn.classList.add('border-[#0891B2]', 'bg-cyan-50', 'text-[#0891B2]');
+        currentSize = btn.dataset.size;
+        renderColors(currentSize);
+      });
+
+      if (idx === 0) {
+        currentSize = btn.dataset.size;
+        renderColors(currentSize);
+      }
+    });
+  });
+
+  function stepQuantity(delta) {
+    var input = document.getElementById('qty-input');
+    if (!input) return;
+    var value = parseInt(input.value || '1', 10);
+    var min = parseInt(input.min || '1', 10);
+    var max = parseInt(input.max || '10', 10);
+    value = Math.max(min, Math.min(max, value + delta));
+    input.value = value;
+  }
+
+  function buyNowClothing() {
+    var form = document.getElementById('clothing-add-form');
+    if (!form) return;
+    var variantInput = document.getElementById('selected-variant-id');
+    if (!variantInput || !variantInput.value) {
+      if (window.BookNest && window.BookNest.showToast) {
+        window.BookNest.showToast('Vui long chon size/mau', '', 'error');
+      }
+      return;
+    }
+
+    form.submit();
+    setTimeout(function () {
+      window.location.href = '/checkout/';
+    }, 200);
+  }
+</script>
+{% endif %}
+{% endblock %}
