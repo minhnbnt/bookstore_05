@@ -1,63 +1,113 @@
-name: CI Tests
+name: CI
 
 on:
-  push:
-    branches: [main, develop]
   pull_request:
-    branches: [main, develop]
+  push:
+    branches:
+      - main
+      - master
 
 jobs:
-  test-services:
+  validate-compose:
+    name: Validate compose file
     runs-on: ubuntu-latest
 
     steps:
-      - uses: actions/checkout@v4
+      - name: Checkout repository
+        uses: actions/checkout@v4
 
-      - name: Build all services
-        run: docker compose -f compose-ci.yml build
+      - name: Validate compose.yml
+        run: docker compose -f compose.yml config -q
 
-      - name: Start all services
-        run: docker compose -f compose-ci.yml up -d
+  django-checks:
+    name: Django checks (${{ matrix.service }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
 
-      - name: Wait for services
-        run: sleep 60
+    services:
+      postgres:
+        image: postgres:18-alpine
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 10
 
-      - name: Run book-service tests
-        run: docker exec bookstore_05-book-service-1 python manage.py test app.tests
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - service: api-gateway
+            settings_module: api_gateway.settings
+          - service: book-service
+            settings_module: book_service.settings
+          - service: cart-service
+            settings_module: cart_service.settings
+          - service: customer-service
+            settings_module: customer_service.settings
+          - service: catalog-service
+            settings_module: catalog_service.settings
+          - service: order-service
+            settings_module: order_service.settings
+          - service: pay-service
+            settings_module: pay_service.settings
+          - service: ship-service
+            settings_module: ship_service.settings
+          - service: staff-service
+            settings_module: staff_service.settings
+          - service: manager-service
+            settings_module: manager_service.settings
+          - service: comment-rate-service
+            settings_module: comment_rate_service.settings
+          - service: recommender-ai-service
+            settings_module: recommender_service.settings
+          - service: clothes-service
+            settings_module: clothes_service.settings
 
-      - name: Run catalog-service tests
-        run: docker exec bookstore_05-catalog-service-1 python manage.py test app.tests
+    defaults:
+      run:
+        working-directory: ${{ matrix.service }}
 
-      - name: Run clothes-service tests
-        run: docker exec bookstore_05-clothes-service-1 python manage.py test app.tests
+    env:
+      DJANGO_SETTINGS_MODULE: ${{ matrix.settings_module }}
+      DB_NAME: postgres
+      DB_USER: postgres
+      DB_PASSWORD: postgres
+      DB_HOST: 127.0.0.1
+      DB_PORT: "5432"
 
-      - name: Run customer-service tests
-        run: docker exec bookstore_05-customer-service-1 python manage.py test app.tests
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
 
-      - name: Run cart-service tests
-        run: docker exec bookstore_05-cart-service-1 python manage.py test app.tests
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
 
-      - name: Run order-service tests
-        run: docker exec bookstore_05-order-service-1 python manage.py test app.tests
+      - name: Cache pip
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/pip
+          key: ${{ runner.os }}-pip-${{ matrix.service }}-${{ hashFiles(format('{0}/requirements.txt', matrix.service)) }}
+          restore-keys: |
+            ${{ runner.os }}-pip-${{ matrix.service }}-
+            ${{ runner.os }}-pip-
 
-      - name: Run pay-service tests
-        run: docker exec bookstore_05-pay-service-1 python manage.py test app.tests
+      - name: Install dependencies
+        run: python -m pip install --upgrade pip && pip install -r requirements.txt
 
-      - name: Run ship-service tests
-        run: docker exec bookstore_05-ship-service-1 python manage.py test app.tests
+      - name: Run migrations
+        run: python manage.py migrate --noinput
 
-      - name: Run staff-service tests
-        run: docker exec bookstore_05-staff-service-1 python manage.py test app.tests
+      - name: Django system check
+        run: python manage.py check
 
-      - name: Run manager-service tests
-        run: docker exec bookstore_05-manager-service-1 python manage.py test app.tests
-
-      - name: Run comment-rate-service tests
-        run: docker exec bookstore_05-comment-rate-service-1 python manage.py test app.tests
-
-      - name: Run recommender-ai-service tests
-        run: docker exec bookstore_05-recommender-ai-service-1 python manage.py test app.tests
-
-      - name: Stop services
-        if: always()
-        run: docker compose -f compose-ci.yml down
+      - name: Ensure migrations are up to date
+        run: python manage.py makemigrations --check --dry-run

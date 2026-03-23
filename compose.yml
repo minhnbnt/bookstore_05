@@ -60,6 +60,13 @@ services:
     command: >-
       sh -c "python manage.py migrate && python manage.py runserver 0.0.0.0:8000"
 
+    healthcheck:
+      test: ["CMD", "python", "-c", "import requests; requests.get('http://127.0.0.1:8000/admin/login/', timeout=2).raise_for_status()"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
+
   cart-service:
     build: ./cart-service
     ports:
@@ -77,10 +84,17 @@ services:
       postgres:
         condition: service_healthy
       book-service:
-        condition: service_started
+        condition: service_healthy
 
     command: >-
       sh -c "python manage.py migrate && python manage.py runserver 0.0.0.0:8000"
+
+    healthcheck:
+      test: ["CMD", "python", "-c", "import requests; requests.get('http://127.0.0.1:8000/admin/login/', timeout=2).raise_for_status()"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
 
   customer-service:
     build: ./customer-service
@@ -99,10 +113,17 @@ services:
       postgres:
         condition: service_healthy
       cart-service:
-        condition: service_started
+        condition: service_healthy
 
     command: >-
       sh -c "python manage.py migrate && python manage.py runserver 0.0.0.0:8000"
+
+    healthcheck:
+      test: ["CMD", "python", "-c", "import requests; requests.get('http://127.0.0.1:8000/admin/login/', timeout=2).raise_for_status()"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
 
   catalog-service:
     build: ./catalog-service
@@ -124,6 +145,13 @@ services:
     command: >-
       sh -c "python manage.py migrate && python manage.py runserver 0.0.0.0:8000"
 
+    healthcheck:
+      test: ["CMD", "python", "-c", "import requests; requests.get('http://127.0.0.1:8000/admin/login/', timeout=2).raise_for_status()"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
+
   order-service:
     build: ./order-service
     ports:
@@ -141,12 +169,19 @@ services:
       postgres:
         condition: service_healthy
       book-service:
-        condition: service_started
+        condition: service_healthy
       cart-service:
-        condition: service_started
+        condition: service_healthy
 
     command: >-
       sh -c "python manage.py migrate && python manage.py runserver 0.0.0.0:8000"
+
+    healthcheck:
+      test: ["CMD", "python", "-c", "import requests; requests.get('http://127.0.0.1:8000/admin/login/', timeout=2).raise_for_status()"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
 
   pay-service:
     build: ./pay-service
@@ -168,6 +203,13 @@ services:
     command: >-
       sh -c "python manage.py migrate && python manage.py runserver 0.0.0.0:8000"
 
+    healthcheck:
+      test: ["CMD", "python", "-c", "import requests; requests.get('http://127.0.0.1:8000/admin/login/', timeout=2).raise_for_status()"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
+
   ship-service:
     build: ./ship-service
     ports:
@@ -187,6 +229,13 @@ services:
 
     command: >-
       sh -c "python manage.py migrate && python manage.py runserver 0.0.0.0:8000"
+
+    healthcheck:
+      test: ["CMD", "python", "-c", "import requests; requests.get('http://127.0.0.1:8000/admin/login/', timeout=2).raise_for_status()"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
 
   staff-service:
     build: ./staff-service
@@ -208,6 +257,13 @@ services:
     command: >-
       sh -c "python manage.py migrate && python manage.py runserver 0.0.0.0:8000"
 
+    healthcheck:
+      test: ["CMD", "python", "-c", "import requests; requests.get('http://127.0.0.1:8000/admin/login/', timeout=2).raise_for_status()"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
+
   manager-service:
     build: ./manager-service
     ports:
@@ -227,6 +283,13 @@ services:
 
     command: >-
       sh -c "python manage.py migrate && python manage.py runserver 0.0.0.0:8000"
+
+    healthcheck:
+      test: ["CMD", "python", "-c", "import requests; requests.get('http://127.0.0.1:8000/admin/login/', timeout=2).raise_for_status()"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
 
   comment-rate-service:
     build: ./comment-rate-service
@@ -248,6 +311,13 @@ services:
     command: >-
       sh -c "python manage.py migrate && python manage.py runserver 0.0.0.0:8000"
 
+    healthcheck:
+      test: ["CMD", "python", "-c", "import requests; requests.get('http://127.0.0.1:8000/admin/login/', timeout=2).raise_for_status()"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
+
   recommender-ai-service:
     build: ./recommender-ai-service
     ports:
@@ -268,6 +338,13 @@ services:
     command: >-
       sh -c "python manage.py migrate && python manage.py runserver 0.0.0.0:8000"
 
+    healthcheck:
+      test: ["CMD", "python", "-c", "import requests; requests.get('http://127.0.0.1:8000/admin/login/', timeout=2).raise_for_status()"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
+
   clothes-service:
     build: ./clothes-service
     ports:
@@ -287,6 +364,13 @@ services:
 
     command: >-
       sh -c "python manage.py migrate && python manage.py runserver 0.0.0.0:8000"
+
+    healthcheck:
+      test: ["CMD", "python", "-c", "import requests; requests.get('http://127.0.0.1:8000/admin/login/', timeout=2).raise_for_status()"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
 
   # ─────────────────────────────────────────────
   #  API Gateway (Frontend + Router)
@@ -309,32 +393,39 @@ services:
       postgres:
         condition: service_healthy
       book-service:
-        condition: service_started
+        condition: service_healthy
       cart-service:
-        condition: service_started
+        condition: service_healthy
       customer-service:
-        condition: service_started
+        condition: service_healthy
       catalog-service:
-        condition: service_started
+        condition: service_healthy
       order-service:
-        condition: service_started
+        condition: service_healthy
       pay-service:
-        condition: service_started
+        condition: service_healthy
       ship-service:
-        condition: service_started
+        condition: service_healthy
       staff-service:
-        condition: service_started
+        condition: service_healthy
       manager-service:
-        condition: service_started
+        condition: service_healthy
       comment-rate-service:
-        condition: service_started
+        condition: service_healthy
       recommender-ai-service:
-        condition: service_started
+        condition: service_healthy
       clothes-service:
-        condition: service_started
+        condition: service_healthy
 
     command: >-
       sh -c "python manage.py migrate && python manage.py runserver 0.0.0.0:8000"
+
+    healthcheck:
+      test: ["CMD", "python", "-c", "import requests; requests.get('http://127.0.0.1:8000/admin/login/', timeout=2).raise_for_status()"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
 
 volumes:
   postgres-data:
