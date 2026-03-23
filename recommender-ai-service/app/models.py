@@ -16,8 +16,14 @@ class UserBehavior(models.Model):
 
     class Meta:
         indexes = [
-            models.Index(fields=['customer_id', 'event_type']),
-            models.Index(fields=['book_id', 'event_type']),
+            models.Index(
+                fields=['customer_id', 'event_type'],
+                name='app_userbeha_custome_idx',
+            ),
+            models.Index(
+                fields=['book_id', 'event_type'],
+                name='app_userbeha_book_id_idx',
+            ),
         ]
 
     def __str__(self):

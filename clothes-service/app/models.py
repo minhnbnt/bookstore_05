@@ -149,7 +149,7 @@ class StockLog(models.Model):
         on_delete=models.CASCADE,
         related_name="stock_logs",
     )
-    delta = models.IntegerField()
+    delta = models.IntegerField(help_text="+N for restock, -N for orders")
     reason = models.CharField(max_length=50, choices=REASON_CHOICES)
     reference_id = models.IntegerField(null=True, blank=True)
     note = models.TextField(blank=True)
