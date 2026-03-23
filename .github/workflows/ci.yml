@@ -7,6 +7,10 @@ on:
       - main
       - master
 
+permissions:
+  contents: read
+  packages: write
+
 jobs:
   validate-compose:
     name: Validate compose file
@@ -111,3 +115,65 @@ jobs:
 
       - name: Ensure migrations are up to date
         run: python manage.py makemigrations --check --dry-run
+
+  publish-ghcr:
+    name: Publish image (${{ matrix.service }})
+    runs-on: ubuntu-latest
+    needs:
+      - validate-compose
+      - django-checks
+    if: github.event_name == 'push' && (github.ref_name == 'main' || github.ref_name == 'master')
+
+    strategy:
+      fail-fast: false
+      matrix:
+        service:
+          - api-gateway
+          - book-service
+          - cart-service
+          - customer-service
+          - catalog-service
+          - order-service
+          - pay-service
+          - ship-service
+          - staff-service
+          - manager-service
+          - comment-rate-service
+          - recommender-ai-service
+          - clothes-service
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Normalize owner to lowercase
+        id: owner
+        run: echo "owner_lc=${GITHUB_REPOSITORY_OWNER,,}" >> "$GITHUB_OUTPUT"
+
+      - name: Log in to GHCR
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Extract Docker metadata
+        id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ghcr.io/${{ steps.owner.outputs.owner_lc }}/${{ matrix.service }}
+          tags: |
+            type=raw,value=latest
+            type=sha,format=short
+
+      - name: Build and push image
+        uses: docker/build-push-action@v6
+        with:
+          context: ./${{ matrix.service }}
+          file: ./${{ matrix.service }}/Dockerfile
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
