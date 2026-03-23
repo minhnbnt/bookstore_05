@@ -16,38 +16,48 @@ jobs:
       - name: Build all services
         run: docker compose -f compose-ci.yml build
 
+      - name: Start all services
+        run: docker compose -f compose-ci.yml up -d
+
+      - name: Wait for services
+        run: sleep 60
+
       - name: Run book-service tests
-        run: docker compose -f compose-ci.yml up --abort-on-container-exit book-service
+        run: docker exec bookstore_05-book-service-1 python manage.py test app.tests
 
       - name: Run catalog-service tests
-        run: docker compose -f compose-ci.yml up --abort-on-container-exit catalog-service
+        run: docker exec bookstore_05-catalog-service-1 python manage.py test app.tests
 
       - name: Run clothes-service tests
-        run: docker compose -f compose-ci.yml up --abort-on-container-exit clothes-service
+        run: docker exec bookstore_05-clothes-service-1 python manage.py test app.tests
 
       - name: Run customer-service tests
-        run: docker compose -f compose-ci.yml up --abort-on-container-exit customer-service
+        run: docker exec bookstore_05-customer-service-1 python manage.py test app.tests
 
       - name: Run cart-service tests
-        run: docker compose -f compose-ci.yml up --abort-on-container-exit cart-service
+        run: docker exec bookstore_05-cart-service-1 python manage.py test app.tests
 
       - name: Run order-service tests
-        run: docker compose -f compose-ci.yml up --abort-on-container-exit order-service
+        run: docker exec bookstore_05-order-service-1 python manage.py test app.tests
 
       - name: Run pay-service tests
-        run: docker compose -f compose-ci.yml up --abort-on-container-exit pay-service
+        run: docker exec bookstore_05-pay-service-1 python manage.py test app.tests
 
       - name: Run ship-service tests
-        run: docker compose -f compose-ci.yml up --abort-on-container-exit ship-service
+        run: docker exec bookstore_05-ship-service-1 python manage.py test app.tests
 
       - name: Run staff-service tests
-        run: docker compose -f compose-ci.yml up --abort-on-container-exit staff-service
+        run: docker exec bookstore_05-staff-service-1 python manage.py test app.tests
 
       - name: Run manager-service tests
-        run: docker compose -f compose-ci.yml up --abort-on-container-exit manager-service
+        run: docker exec bookstore_05-manager-service-1 python manage.py test app.tests
 
       - name: Run comment-rate-service tests
-        run: docker compose -f compose-ci.yml up --abort-on-container-exit comment-rate-service
+        run: docker exec bookstore_05-comment-rate-service-1 python manage.py test app.tests
 
       - name: Run recommender-ai-service tests
-        run: docker compose -f compose-ci.yml up --abort-on-container-exit recommender-ai-service
+        run: docker exec bookstore_05-recommender-ai-service-1 python manage.py test app.tests
+
+      - name: Stop services
+        if: always()
+        run: docker compose -f compose-ci.yml down
