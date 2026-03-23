@@ -9,94 +9,45 @@ on:
 jobs:
   test-services:
     runs-on: ubuntu-latest
-    
-    services:
-      postgres:
-        image: postgres:18-alpine
-        env:
-          POSTGRES_USER: postgres
-          POSTGRES_PASSWORD: postgres
-        options: >-
-          --health-cmd "pg_isready"
-          --health-interval 10s
-          --health-timeout 5s
-          --health-retries 5
-        ports:
-          - 5432:5432
 
     steps:
       - uses: actions/checkout@v4
-
-      - name: Wait for PostgreSQL
-        run: |
-          for i in {1..30}; do
-            if pg_isready -h localhost -p 5432 -U postgres; then
-              echo "PostgreSQL is ready"
-              break
-            fi
-            echo "Waiting for PostgreSQL... ($i/30)"
-            sleep 2
-          done
 
       - name: Build all services
         run: docker compose -f compose-ci.yml build
 
       - name: Run book-service tests
         run: docker compose -f compose-ci.yml up --abort-on-container-exit book-service
-        env:
-          DB_HOST: localhost
 
       - name: Run catalog-service tests
         run: docker compose -f compose-ci.yml up --abort-on-container-exit catalog-service
-        env:
-          DB_HOST: localhost
 
       - name: Run clothes-service tests
         run: docker compose -f compose-ci.yml up --abort-on-container-exit clothes-service
-        env:
-          DB_HOST: localhost
 
       - name: Run customer-service tests
         run: docker compose -f compose-ci.yml up --abort-on-container-exit customer-service
-        env:
-          DB_HOST: localhost
 
       - name: Run cart-service tests
         run: docker compose -f compose-ci.yml up --abort-on-container-exit cart-service
-        env:
-          DB_HOST: localhost
 
       - name: Run order-service tests
         run: docker compose -f compose-ci.yml up --abort-on-container-exit order-service
-        env:
-          DB_HOST: localhost
 
       - name: Run pay-service tests
         run: docker compose -f compose-ci.yml up --abort-on-container-exit pay-service
-        env:
-          DB_HOST: localhost
 
       - name: Run ship-service tests
         run: docker compose -f compose-ci.yml up --abort-on-container-exit ship-service
-        env:
-          DB_HOST: localhost
 
       - name: Run staff-service tests
         run: docker compose -f compose-ci.yml up --abort-on-container-exit staff-service
-        env:
-          DB_HOST: localhost
 
       - name: Run manager-service tests
         run: docker compose -f compose-ci.yml up --abort-on-container-exit manager-service
-        env:
-          DB_HOST: localhost
 
       - name: Run comment-rate-service tests
         run: docker compose -f compose-ci.yml up --abort-on-container-exit comment-rate-service
-        env:
-          DB_HOST: localhost
 
       - name: Run recommender-ai-service tests
         run: docker compose -f compose-ci.yml up --abort-on-container-exit recommender-ai-service
-        env:
-          DB_HOST: localhost

@@ -1,4 +1,12 @@
 services:
+  postgres:
+    image: postgres:18-alpine
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+
   book-service:
     build: ./book-service
     environment:
@@ -6,8 +14,11 @@ services:
       DB_NAME: book_service_db
       DB_USER: postgres
       DB_PASSWORD: postgres
-      DB_HOST: host.docker.internal
+      DB_HOST: postgres
       DB_PORT: "5432"
+    depends_on:
+      postgres:
+        condition: service_healthy
     command: sh -c "python manage.py migrate && python manage.py test app.tests"
 
   catalog-service:
@@ -17,8 +28,11 @@ services:
       DB_NAME: catalog_service_db
       DB_USER: postgres
       DB_PASSWORD: postgres
-      DB_HOST: host.docker.internal
+      DB_HOST: postgres
       DB_PORT: "5432"
+    depends_on:
+      postgres:
+        condition: service_healthy
     command: sh -c "python manage.py migrate && python manage.py test app.tests"
 
   clothes-service:
@@ -28,8 +42,11 @@ services:
       DB_NAME: clothes_service_db
       DB_USER: postgres
       DB_PASSWORD: postgres
-      DB_HOST: host.docker.internal
+      DB_HOST: postgres
       DB_PORT: "5432"
+    depends_on:
+      postgres:
+        condition: service_healthy
     command: sh -c "python manage.py migrate && python manage.py test app.tests"
 
   customer-service:
@@ -39,8 +56,11 @@ services:
       DB_NAME: customer_service_db
       DB_USER: postgres
       DB_PASSWORD: postgres
-      DB_HOST: host.docker.internal
+      DB_HOST: postgres
       DB_PORT: "5432"
+    depends_on:
+      postgres:
+        condition: service_healthy
     command: sh -c "python manage.py migrate && python manage.py test app.tests"
 
   cart-service:
@@ -50,8 +70,13 @@ services:
       DB_NAME: cart_service_db
       DB_USER: postgres
       DB_PASSWORD: postgres
-      DB_HOST: host.docker.internal
+      DB_HOST: postgres
       DB_PORT: "5432"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      book-service:
+        condition: service_started
     command: sh -c "python manage.py migrate && python manage.py test app.tests"
 
   order-service:
@@ -61,8 +86,15 @@ services:
       DB_NAME: order_service_db
       DB_USER: postgres
       DB_PASSWORD: postgres
-      DB_HOST: host.docker.internal
+      DB_HOST: postgres
       DB_PORT: "5432"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      book-service:
+        condition: service_started
+      cart-service:
+        condition: service_started
     command: sh -c "python manage.py migrate && python manage.py test app.tests"
 
   pay-service:
@@ -72,8 +104,11 @@ services:
       DB_NAME: pay_service_db
       DB_USER: postgres
       DB_PASSWORD: postgres
-      DB_HOST: host.docker.internal
+      DB_HOST: postgres
       DB_PORT: "5432"
+    depends_on:
+      postgres:
+        condition: service_healthy
     command: sh -c "python manage.py migrate && python manage.py test app.tests"
 
   ship-service:
@@ -83,8 +118,11 @@ services:
       DB_NAME: ship_service_db
       DB_USER: postgres
       DB_PASSWORD: postgres
-      DB_HOST: host.docker.internal
+      DB_HOST: postgres
       DB_PORT: "5432"
+    depends_on:
+      postgres:
+        condition: service_healthy
     command: sh -c "python manage.py migrate && python manage.py test app.tests"
 
   staff-service:
@@ -94,8 +132,11 @@ services:
       DB_NAME: staff_service_db
       DB_USER: postgres
       DB_PASSWORD: postgres
-      DB_HOST: host.docker.internal
+      DB_HOST: postgres
       DB_PORT: "5432"
+    depends_on:
+      postgres:
+        condition: service_healthy
     command: sh -c "python manage.py migrate && python manage.py test app.tests"
 
   manager-service:
@@ -105,8 +146,11 @@ services:
       DB_NAME: manager_service_db
       DB_USER: postgres
       DB_PASSWORD: postgres
-      DB_HOST: host.docker.internal
+      DB_HOST: postgres
       DB_PORT: "5432"
+    depends_on:
+      postgres:
+        condition: service_healthy
     command: sh -c "python manage.py migrate && python manage.py test app.tests"
 
   comment-rate-service:
@@ -116,8 +160,11 @@ services:
       DB_NAME: comment_rate_service_db
       DB_USER: postgres
       DB_PASSWORD: postgres
-      DB_HOST: host.docker.internal
+      DB_HOST: postgres
       DB_PORT: "5432"
+    depends_on:
+      postgres:
+        condition: service_healthy
     command: sh -c "python manage.py migrate && python manage.py test app.tests"
 
   recommender-ai-service:
@@ -127,6 +174,12 @@ services:
       DB_NAME: recommender_service_db
       DB_USER: postgres
       DB_PASSWORD: postgres
-      DB_HOST: host.docker.internal
+      DB_HOST: postgres
       DB_PORT: "5432"
+    depends_on:
+      postgres:
+        condition: service_healthy
     command: sh -c "python manage.py migrate && python manage.py test app.tests"
+
+volumes:
+  postgres-data:
