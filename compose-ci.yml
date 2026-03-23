@@ -6,7 +6,7 @@ services:
       DB_NAME: book_service_db
       DB_USER: postgres
       DB_PASSWORD: postgres
-      DB_HOST: localhost
+      DB_HOST: host.docker.internal
       DB_PORT: "5432"
     command: sh -c "python manage.py migrate && python manage.py test app.tests"
 
@@ -17,7 +17,7 @@ services:
       DB_NAME: catalog_service_db
       DB_USER: postgres
       DB_PASSWORD: postgres
-      DB_HOST: localhost
+      DB_HOST: host.docker.internal
       DB_PORT: "5432"
     command: sh -c "python manage.py migrate && python manage.py test app.tests"
 
@@ -28,7 +28,7 @@ services:
       DB_NAME: clothes_service_db
       DB_USER: postgres
       DB_PASSWORD: postgres
-      DB_HOST: localhost
+      DB_HOST: host.docker.internal
       DB_PORT: "5432"
     command: sh -c "python manage.py migrate && python manage.py test app.tests"
 
@@ -39,7 +39,7 @@ services:
       DB_NAME: customer_service_db
       DB_USER: postgres
       DB_PASSWORD: postgres
-      DB_HOST: localhost
+      DB_HOST: host.docker.internal
       DB_PORT: "5432"
     command: sh -c "python manage.py migrate && python manage.py test app.tests"
 
@@ -50,7 +50,7 @@ services:
       DB_NAME: cart_service_db
       DB_USER: postgres
       DB_PASSWORD: postgres
-      DB_HOST: localhost
+      DB_HOST: host.docker.internal
       DB_PORT: "5432"
     command: sh -c "python manage.py migrate && python manage.py test app.tests"
 
@@ -61,7 +61,7 @@ services:
       DB_NAME: order_service_db
       DB_USER: postgres
       DB_PASSWORD: postgres
-      DB_HOST: localhost
+      DB_HOST: host.docker.internal
       DB_PORT: "5432"
     command: sh -c "python manage.py migrate && python manage.py test app.tests"
 
@@ -72,7 +72,7 @@ services:
       DB_NAME: pay_service_db
       DB_USER: postgres
       DB_PASSWORD: postgres
-      DB_HOST: localhost
+      DB_HOST: host.docker.internal
       DB_PORT: "5432"
     command: sh -c "python manage.py migrate && python manage.py test app.tests"
 
@@ -83,7 +83,7 @@ services:
       DB_NAME: ship_service_db
       DB_USER: postgres
       DB_PASSWORD: postgres
-      DB_HOST: localhost
+      DB_HOST: host.docker.internal
       DB_PORT: "5432"
     command: sh -c "python manage.py migrate && python manage.py test app.tests"
 
@@ -94,7 +94,7 @@ services:
       DB_NAME: staff_service_db
       DB_USER: postgres
       DB_PASSWORD: postgres
-      DB_HOST: localhost
+      DB_HOST: host.docker.internal
       DB_PORT: "5432"
     command: sh -c "python manage.py migrate && python manage.py test app.tests"
 
@@ -105,7 +105,7 @@ services:
       DB_NAME: manager_service_db
       DB_USER: postgres
       DB_PASSWORD: postgres
-      DB_HOST: localhost
+      DB_HOST: host.docker.internal
       DB_PORT: "5432"
     command: sh -c "python manage.py migrate && python manage.py test app.tests"
 
@@ -116,7 +116,7 @@ services:
       DB_NAME: comment_rate_service_db
       DB_USER: postgres
       DB_PASSWORD: postgres
-      DB_HOST: localhost
+      DB_HOST: host.docker.internal
       DB_PORT: "5432"
     command: sh -c "python manage.py migrate && python manage.py test app.tests"
 
@@ -127,6 +127,6 @@ services:
       DB_NAME: recommender_service_db
       DB_USER: postgres
       DB_PASSWORD: postgres
-      DB_HOST: localhost
+      DB_HOST: host.docker.internal
       DB_PORT: "5432"
     command: sh -c "python manage.py migrate && python manage.py test app.tests"
